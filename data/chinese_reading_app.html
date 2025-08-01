@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ứng dụng luyện đọc tiếng Trung</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(45deg, #ff6b6b, #feca57);
+            color: white;
+            text-align: center;
+            padding: 30px 20px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        .sentence-item {
+            background: #f8f9ff;
+            border: 2px solid #e3e8ff;
+            border-radius: 15px;
+            margin: 20px 0;
+            padding: 25px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .sentence-item:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 30px rgba(0,0,0,0.1);
+            border-color: #667eea;
+        }
+
+        .sentence-item::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 5px;
+            height: 100%;
+            background: linear-gradient(45deg, #ff6b6b, #feca57);
+        }
+
+        .chinese-text {
+            font-size: 2.2em;
+            color: #2c3e50;
+            margin-bottom: 15px;
+            font-weight: 600;
+            line-height: 1.4;
+        }
+
+        .chinese-word {
+            display: inline-block;
+            padding: 3px 6px;
+            margin: 2px;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .chinese-word:hover {
+            background: #667eea;
+            color: white;
+            transform: scale(1.1);
+        }
+
+        .pinyin {
+            font-size: 1.1em;
+            color: #7f8c8d;
+            margin-bottom: 10px;
+            font-style: italic;
+        }
+
+        .vietnamese {
+            font-size: 1.2em;
+            color: #34495e;
+            font-weight: 500;
+        }
+
+        .play-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            font-size: 1.5em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .play-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+        }
+
+        /* Modal styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.7);
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background: white;
+            margin: 10% auto;
+            padding: 0;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 500px;
+            position: relative;
+            overflow: hidden;
+            animation: modalSlideIn 0.3s ease;
+        }
+
+        @keyframes modalSlideIn {
+            from {
+                transform: translateY(-50px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .modal-header {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            padding: 25px;
+            text-align: center;
+        }
+
+        .modal-body {
+            padding: 30px;
+            text-align: center;
+        }
+
+        .modal-word {
+            font-size: 3em;
+            color: #2c3e50;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+
+        .modal-pinyin {
+            font-size: 1.5em;
+            color: #7f8c8d;
+            margin-bottom: 15px;
+            font-style: italic;
+        }
+
+        .modal-meaning {
+            font-size: 1.3em;
+            color: #34495e;
+            margin-bottom: 25px;
+            font-weight: 500;
+        }
+
+        .modal-play-btn {
+            background: linear-gradient(45deg, #ff6b6b, #feca57);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            padding: 15px 30px;
+            font-size: 1.2em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .modal-play-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+        }
+
+        .close {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            color: white;
+            font-size: 2em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .close:hover {
+            transform: scale(1.1);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            font-size: 1.2em;
+            color: #667eea;
+        }
+
+        .loading::after {
+            content: '';
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #667eea;
+            border-radius: 50%;
+            border-top-color: transparent;
+            animation: spin 1s ease-in-out infinite;
+            margin-left: 10px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2em;
+            }
+            
+            .chinese-text {
+                font-size: 1.8em;
+            }
+            
+            .content {
+                padding: 20px;
+            }
+            
+            .modal-content {
+                width: 95%;
+                margin: 20% auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🀄 Luyện đọc tiếng Trung</h1>
+            <p>Click vào câu để nghe phát âm, click vào từ để xem chi tiết</p>
+        </div>
+        
+        <div class="content">
+            <div id="loading" class="loading">Đang tải dữ liệu...</div>
+            <div id="sentences-container"></div>
+        </div>
+    </div>
+
+    <!-- Modal -->
+    <div id="wordModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="close">&times;</span>
+                <h2>Chi tiết từ vựng</h2>
+            </div>
+            <div class="modal-body">
+                <div id="modal-word" class="modal-word"></div>
+                <div id="modal-pinyin" class="modal-pinyin"></div>
+                <div id="modal-meaning" class="modal-meaning"></div>
+                <button id="modal-play-btn" class="modal-play-btn">🔊 Phát âm</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class ChineseReadingApp {
+            constructor() {
+                this.words = new Map();
+                this.sentences = [];
+                this.currentWordAudio = null;
+                this.init();
+            }
+
+            async init() {
+                try {
+                    await this.loadData();
+                    this.renderSentences();
+                    this.setupEventListeners();
+                    document.getElementById('loading').style.display = 'none';
+                } catch (error) {
+                    console.error('Lỗi khi khởi tạo ứng dụng:', error);
+                    document.getElementById('loading').innerHTML = 'Có lỗi xảy ra khi tải dữ liệu!';
+                }
+            }
+
+            async loadData() {
+                // Load words data
+                const wordsData = await window.fs.readFile('words.txt', { encoding: 'utf8' });
+                const wordsLines = wordsData.trim().split('\n');
+                
+                wordsLines.forEach(line => {
+                    const [chinese, pinyin, vietnamese] = line.split('|');
+                    this.words.set(chinese.trim(), {
+                        pinyin: pinyin.trim(),
+                        vietnamese: vietnamese.trim()
+                    });
+                });
+
+                // Load sentences data
+                const sentencesData = await window.fs.readFile('sentences.txt', { encoding: 'utf8' });
+                const sentencesLines = sentencesData.trim().split('\n');
+                
+                this.sentences = sentencesLines.map((line, index) => {
+                    const [chinese, pinyin, vietnamese] = line.split('|');
+                    return {
+                        id: index + 1,
+                        chinese: chinese.trim(),
+                        pinyin: pinyin.trim(),
+                        vietnamese: vietnamese.trim()
+                    };
+                });
+            }
+
+            renderSentences() {
+                const container = document.getElementById('sentences-container');
+                container.innerHTML = '';
+
+                this.sentences.forEach((sentence) => {
+                    const sentenceElement = this.createSentenceElement(sentence);
+                    container.appendChild(sentenceElement);
+                });
+            }
+
+            createSentenceElement(sentence) {
+                const div = document.createElement('div');
+                div.className = 'sentence-item';
+                div.dataset.sentenceId = sentence.id;
+
+                const chineseDiv = document.createElement('div');
+                chineseDiv.className = 'chinese-text';
+                
+                // Tách câu thành từng từ và tạo span cho mỗi từ
+                const wordsInSentence = this.segmentSentence(sentence.chinese);
+                wordsInSentence.forEach(word => {
+                    const wordSpan = document.createElement('span');
+                    wordSpan.className = 'chinese-word';
+                    wordSpan.textContent = word;
+                    wordSpan.dataset.word = word;
+                    chineseDiv.appendChild(wordSpan);
+                });
+
+                const pinyinDiv = document.createElement('div');
+                pinyinDiv.className = 'pinyin';
+                pinyinDiv.textContent = sentence.pinyin;
+
+                const vietnameseDiv = document.createElement('div');
+                vietnameseDiv.className = 'vietnamese';
+                vietnameseDiv.textContent = sentence.vietnamese;
+
+                const playBtn = document.createElement('button');
+                playBtn.className = 'play-btn';
+                playBtn.innerHTML = '🔊';
+                playBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    this.playSentenceAudio(sentence.id);
+                };
+
+                div.appendChild(chineseDiv);
+                div.appendChild(pinyinDiv);
+                div.appendChild(vietnameseDiv);
+                div.appendChild(playBtn);
+
+                // Add click event for sentence
+                div.onclick = () => this.playSentenceAudio(sentence.id);
+
+                return div;
+            }
+
+            segmentSentence(sentence) {
+                // Tách câu thành từng từ dựa trên từ điển
+                const words = [];
+                let i = 0;
+                
+                while (i < sentence.length) {
+                    let found = false;
+                    // Thử tìm từ dài nhất trước
+                    for (let len = Math.min(4, sentence.length - i); len >= 1; len--) {
+                        const substr = sentence.substring(i, i + len);
+                        if (this.words.has(substr)) {
+                            words.push(substr);
+                            i += len;
+                            found = true;
+                            break;
+                        }
+                    }
+                    
+                    if (!found) {
+                        // Nếu không tìm thấy từ nào, thêm ký tự đơn lẻ
+                        words.push(sentence.charAt(i));
+                        i++;
+                    }
+                }
+                
+                return words;
+            }
+
+            setupEventListeners() {
+                // Event listener cho từ vựng
+                document.addEventListener('click', (e) => {
+                    if (e.target.classList.contains('chinese-word')) {
+                        e.stopPropagation();
+                        const word = e.target.dataset.word;
+                        this.showWordModal(word);
+                    }
+                });
+
+                // Modal event listeners
+                const modal = document.getElementById('wordModal');
+                const closeBtn = document.querySelector('.close');
+                const modalPlayBtn = document.getElementById('modal-play-btn');
+
+                closeBtn.onclick = () => {
+                    modal.style.display = 'none';
+                    this.stopCurrentAudio();
+                };
+
+                window.onclick = (e) => {
+                    if (e.target === modal) {
+                        modal.style.display = 'none';
+                        this.stopCurrentAudio();
+                    }
+                };
+
+                modalPlayBtn.onclick = () => {
+                    const word = document.getElementById('modal-word').textContent;
+                    this.playWordAudio(word);
+                };
+            }
+
+            showWordModal(word) {
+                const wordData = this.words.get(word);
+                if (!wordData) {
+                    alert('Không tìm thấy thông tin từ vựng này!');
+                    return;
+                }
+
+                document.getElementById('modal-word').textContent = word;
+                document.getElementById('modal-pinyin').textContent = wordData.pinyin;
+                document.getElementById('modal-meaning').textContent = wordData.vietnamese;
+                
+                const modal = document.getElementById('wordModal');
+                modal.style.display = 'block';
+            }
+
+            playSentenceAudio(sentenceId) {
+                this.stopCurrentAudio();
+                
+                const audio = new Audio(`data/sens_mp3/output_${sentenceId}.mp3`);
+                audio.onerror = () => {
+                    console.error(`Không thể phát file âm thanh: output_${sentenceId}.mp3`);
+                    alert('Không tìm thấy file âm thanh cho câu này!');
+                };
+                
+                audio.play().catch(error => {
+                    console.error('Lỗi khi phát âm thanh:', error);
+                });
+                
+                this.currentWordAudio = audio;
+            }
+
+            playWordAudio(word) {
+                this.stopCurrentAudio();
+                
+                const audio = new Audio(`data/words_mp3/${word}.mp3`);
+                audio.onerror = () => {
+                    console.error(`Không thể phát file âm thanh: ${word}.mp3`);
+                    alert('Không tìm thấy file âm thanh cho từ này!');
+                };
+                
+                audio.play().catch(error => {
+                    console.error('Lỗi khi phát âm thanh:', error);
+                });
+                
+                this.currentWordAudio = audio;
+            }
+
+            stopCurrentAudio() {
+                if (this.currentWordAudio) {
+                    this.currentWordAudio.pause();
+                    this.currentWordAudio.currentTime = 0;
+                    this.currentWordAudio = null;
+                }
+            }
+        }
+
+        // Khởi tạo ứng dụng
+        document.addEventListener('DOMContentLoaded', () => {
+            new ChineseReadingApp();
+        });
+    </script>
+</body>
+</html>

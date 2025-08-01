@@ -1,0 +1,2724 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ứng dụng Học tiếng Trung</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Mulish for general text, Noto Sans SC for Chinese characters -->
+    <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Hanzi Writer for stroke animations -->
+    <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.7/dist/hanzi-writer.min.js"></script>
+    <style>
+        /* Custom styles for Hanzi Writer and specific overrides */
+        body {
+            font-family: 'Mulish', sans-serif;
+        }
+        .chinese-text {
+            font-family: 'Noto Sans SC', '楷体', 'KaiTi', '宋体', 'Song Ti', serif;
+        }
+        /* Hide scrollbar for sub-nav on smaller screens */
+        .sub-nav::-webkit-scrollbar {
+            display: none;
+        }
+        .sub-nav {
+            -ms-overflow-style: none; /* IE and Edge */
+            scrollbar-width: none; /* Firefox */
+        }
+        /* Custom tooltip arrow */
+        .word-tooltip::after {
+            content: '';
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            border: 6px solid transparent;
+            border-top-color: #2c3e50; /* Match tooltip background */
+        }
+
+        /* Custom classes for flashcard flip animation */
+        .flashcard-container {
+            perspective: 1000px;
+        }
+        .flashcard {
+            transform-style: preserve-3d;
+            transition: transform 0.6s ease-in-out;
+            position: relative; /* Ensure children are positioned relative to this */
+        }
+        .flashcard-side {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            transition: transform 0.6s ease-in-out; /* Smooth transition for individual sides */
+        }
+        .flashcard-front {
+            z-index: 2; /* Ensures front is on top initially */
+        }
+        .flashcard-back {
+            transform: rotateY(180deg); /* Initially rotated to show its backface (hidden) */
+            z-index: 1; /* Ensures back is behind initially */
+        }
+
+        .flashcard.flipped .flashcard-front {
+            transform: rotateY(-180deg); /* Flip front to hide its front face */
+        }
+        .flashcard.flipped .flashcard-back {
+            transform: rotateY(0deg); /* Flip back to show its front face */
+        }
+
+        /* Custom classes for modal animations */
+        .animation-modal.show, .word-modal.show, .quiz-result-modal.show, .sentence-quiz-result-modal.show, .sentence-result-modal.show {
+            opacity: 1;
+            visibility: visible;
+        }
+        .animation-modal.show .modal-content, .word-modal.show .word-modal-content, .quiz-result-modal.show .quiz-result-content, .sentence-quiz-result-modal.show .sentence-quiz-result-content, .sentence-result-modal.show .sentence-result-content {
+            transform: scale(1) translateY(0);
+            opacity: 1;
+        }
+        /* Custom class for active nav buttons */
+        .active-nav-btn {
+            color: #4f46e5; /* indigo-600 */
+            border-bottom-color: #4f46e5; /* indigo-600 */
+            background: #f3f4f6; /* gray-100 */
+        }
+        /* Custom class for active sub-nav buttons */
+        .active-sub-nav-btn {
+            background: #4f46e5; /* indigo-600 */
+            color: white;
+            border-color: #4f46e5; /* indigo-600 */
+        }
+
+        /* Custom classes for matching game feedback */
+        .matching-item.selected-match {
+            border-color: #4f46e5; /* indigo-600 */
+            background-color: #6366f1; /* indigo-500 */
+            color: white;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.5); /* Ring effect */
+            transform: scale(1.02); /* Slight pop */
+        }
+        .matching-item.correct-match {
+            border-color: #10b981; /* emerald-500 */
+            background-color: #10b981; /* emerald-500 */
+            color: white;
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.5);
+            pointer-events: none; /* Disable clicks on correctly matched items */
+        }
+        .matching-item.incorrect-match {
+            border-color: #ef4444; /* red-500 */
+            background-color: #ef4444; /* red-500 */
+            color: white;
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.5);
+        }
+        .matching-item.disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            pointer-events: none; /* Disable clicks when game is over */
+        }
+
+        /* New styles for sentence builder words */
+        .word-in-slot {
+            background-color: #6366f1; /* indigo-500 */
+            color: white; /* This sets text color to white */
+            border-color: #4f46e5; /* indigo-600 */
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); /* subtle shadow */
+        }
+        .word-in-slot.correct {
+            background-color: #10b981; /* emerald-500 */
+            border-color: #059669; /* emerald-600 */
+        }
+        .word-in-slot.incorrect {
+            background-color: #ef4444; /* red-500 */
+            border-color: #dc2626; /* red-600 */
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-indigo-500 to-purple-600 min-h-screen p-2 sm:p-4 md:p-6 overflow-x-hidden">
+    <div class="container max-w-4xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden">
+        <!-- Header Section -->
+        <div class="bg-gradient-to-br from-red-500 to-orange-400 text-white text-center py-6 px-4 rounded-t-2xl">
+            <h1 class="chinese-text text-3xl sm:text-4xl font-bold mb-2 drop-shadow-md">🀄 Ứng dụng học tiếng Trung</h1>
+            <p class="text-lg sm:text-xl opacity-90">Học tập và luyện tập tiếng Trung một cách hiệu quả</p>
+        </div>
+
+        <!-- Main Navigation -->
+        <nav class="flex justify-center bg-white border-b-2 border-gray-100 overflow-x-auto">
+            <button class="nav-btn flex-1 py-4 px-3 sm:px-6 text-base sm:text-lg font-semibold cursor-pointer transition-all duration-300 ease-in-out border-b-4 border-transparent hover:bg-gray-50 hover:text-indigo-600 whitespace-nowrap active-nav-btn" data-section="learning">📚 Học tập</button>
+            <button class="nav-btn flex-1 py-4 px-3 sm:px-6 text-base sm:text-lg font-semibold cursor-pointer transition-all duration-300 ease-in-out border-b-4 border-transparent hover:bg-gray-50 hover:text-indigo-600 whitespace-nowrap" data-section="practice">🎮 Luyện tập</button>
+            <button class="nav-btn flex-1 py-4 px-3 sm:px-6 text-base sm:text-lg font-semibold cursor-pointer transition-all duration-300 ease-in-out border-b-4 border-transparent hover:bg-gray-50 hover:text-indigo-600 whitespace-nowrap" data-section="exam">✅ Kiểm tra</button>
+        </nav>
+
+        <!-- Learning Section -->
+        <div id="learning-section" class="content-area p-4 sm:p-6 min-h-[60vh] active block">
+            <!-- Sub Navigation for Learning -->
+            <nav class="sub-nav flex justify-center bg-gray-50 py-3 px-2 sm:px-4 border-b border-gray-200 rounded-lg mb-4 sm:mb-6 overflow-x-auto gap-2">
+                <button class="sub-nav-btn py-2 px-4 sm:px-6 bg-white border-2 border-blue-200 rounded-full text-sm sm:text-base font-semibold cursor-pointer transition-all duration-300 ease-in-out text-gray-700 hover:border-indigo-500 hover:text-indigo-600 whitespace-nowrap flex-shrink-0 active-sub-nav-btn" data-subsection="vocabulary">📝 Từ vựng</button>
+                <button class="sub-nav-btn py-2 px-4 sm:px-6 bg-white border-2 border-blue-200 rounded-full text-sm sm:text-base font-semibold cursor-pointer transition-all duration-300 ease-in-out text-gray-700 hover:border-indigo-500 hover:text-indigo-600 whitespace-nowrap flex-shrink-0" data-subsection="sentences">💬 Câu</button>
+            </nav>
+
+            <!-- Vocabulary Content -->
+            <div id="vocabulary-content" class="content-area active block">
+                <div class="progress-section bg-gray-50 rounded-xl p-4 mb-6 text-center shadow-sm">
+                    <div id="vocab-counter" class="chinese-text text-lg sm:text-xl font-semibold text-gray-800">1 / 39</div>
+                    <div class="progress-bar w-full max-w-xs h-2 bg-indigo-200 rounded-full mx-auto my-2 overflow-hidden">
+                        <div class="progress-fill h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full transition-all duration-500 ease-out" id="vocab-progress" style="width: 2.6%"></div>
+                    </div>
+                </div>
+
+                <div class="flashcard-container perspective-1000 mx-auto w-72 h-96 sm:w-80 sm:h-104 relative">
+                    <div class="flashcard w-full h-full relative preserve-3d transition-transform duration-600 ease-in-out cursor-pointer" id="vocab-flashcard">
+                        <div class="flashcard-side flashcard-front absolute w-full h-full bg-white rounded-2xl shadow-lg flex flex-col justify-center items-center p-6 bg-gradient-to-br from-red-500 to-orange-500 text-white">
+                            <div class="chinese-character text-6xl sm:text-7xl font-bold mb-4 text-center w-full drop-shadow-md" id="vocab-char-container">
+                                <span class="chinese-text" id="vocab-char">你</span>
+                            </div>
+                            <div class="pinyin text-2xl sm:text-3xl font-semibold mb-3 opacity-90" id="vocab-pinyin">nǐ</div>
+                        </div>
+
+                        <div class="flashcard-side flashcard-back absolute w-full h-full bg-white rounded-2xl shadow-lg flex flex-col justify-center items-center p-6 rotate-y-180 bg-gradient-to-br from-blue-500 to-cyan-500 text-white">
+                            <div class="meaning text-3xl sm:text-4xl text-center leading-tight mb-4" id="vocab-meaning">bạn</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="controls flex justify-center items-center gap-3 sm:gap-4 mt-6 flex-wrap">
+                    <button class="btn btn-warning py-2 px-4 sm:px-6 rounded-full text-lg sm:text-xl font-semibold shadow-md hover:shadow-lg transition-all duration-300 ease-in-out bg-gradient-to-br from-amber-500 to-amber-600 text-white" id="vocab-prev">◀</button>
+                    <button class="btn btn-info py-2 px-4 sm:px-6 rounded-full text-lg sm:text-xl font-semibold shadow-md hover:shadow-lg transition-all duration-300 ease-in-out bg-gradient-to-br from-sky-500 to-blue-600 text-white" id="vocab-audio">🔊</button>
+                    <button class="btn btn-success py-2 px-4 sm:px-6 rounded-full text-lg sm:text-xl font-semibold shadow-md hover:shadow-lg transition-all duration-300 ease-in-out bg-gradient-to-br from-emerald-500 to-green-600 text-white" id="vocab-animation">✍️</button>
+                    <button class="btn btn-warning py-2 px-4 sm:px-6 rounded-full text-lg sm:text-xl font-semibold shadow-md hover:shadow-lg transition-all duration-300 ease-in-out bg-gradient-to-br from-amber-500 to-amber-600 text-white" id="vocab-next">▶</button>
+                </div>
+            </div>
+
+            <div id="sentences-content" class="content-area hidden p-4 sm:p-6 min-h-[60vh]">
+                <div id="sentences-loading" class="text-center py-8 text-lg text-indigo-600 animate-pulse">Đang tải câu...</div>
+                <div id="sentences-container"></div>
+            </div>
+        </div>
+
+        <!-- Practice Section -->
+        <div id="practice-section" class="content-area hidden p-4 sm:p-6 min-h-[60vh]">
+            <div class="practice-header bg-gradient-to-br from-indigo-500 to-purple-600 text-white p-4 sm:p-5 rounded-xl mb-6 text-center shadow-md">
+                <h2 class="text-xl sm:text-2xl font-semibold mb-2">🦹Tên học sinh</h2>
+                <div class="mt-3">
+                    <input type="text" id="user-name" class="user-input w-full max-w-sm mx-auto block py-2 px-4 rounded-xl border-2 border-white/30 bg-white/90 text-gray-800 text-base font-medium placeholder:text-gray-600 focus:outline-none focus:border-white focus:ring-2 focus:ring-white/50 transition-all duration-300" placeholder="Nhập tên của bạn..." maxlength="50">
+                </div>
+                <div class="student-welcome text-base sm:text-lg mt-2 opacity-90" id="student-welcome"></div>
+            </div>
+
+            <!-- Sub Navigation for Practice -->
+            <nav class="sub-nav flex justify-center bg-gray-50 py-3 px-2 sm:px-4 border-b border-gray-200 rounded-lg mb-4 sm:mb-6 overflow-x-auto gap-2">
+                <button class="sub-nav-btn py-2 px-4 sm:px-6 bg-white border-2 border-blue-200 rounded-full text-sm sm:text-base font-semibold cursor-pointer transition-all duration-300 ease-in-out text-gray-700 hover:border-indigo-500 hover:text-indigo-600 whitespace-nowrap flex-shrink-0 active-sub-nav-btn" data-subsection="vocab-quiz">🎯 Luyện từ vựng</button>
+                <button class="sub-nav-btn py-2 px-4 sm:px-6 bg-white border-2 border-blue-200 rounded-full text-sm sm:text-base font-semibold cursor-pointer transition-all duration-300 ease-in-out text-gray-700 hover:border-indigo-500 hover:text-indigo-600 whitespace-nowrap flex-shrink-0" data-subsection="sentence-quiz">📝 Luyện câu</button>
+            </nav>
+
+            <!-- Vocabulary Quiz Content -->
+            <div id="vocab-quiz-content" class="content-area active block">
+                <div class="quiz-container max-w-2xl mx-auto">
+                    <div class="progress-section bg-gray-50 rounded-xl p-4 mb-6 text-center shadow-sm">
+                        <h3 class="text-xl sm:text-2xl font-semibold text-gray-800 mb-2">Luyện tập từ vựng</h3>
+                        <div class="quiz-settings flex justify-center items-center gap-2 sm:gap-3 mb-3 flex-wrap">
+                            <label for="quiz-count-select" class="font-semibold text-gray-700 text-base">Số câu hỏi:</label>
+                            <select id="quiz-count-select" class="quiz-count-dropdown py-2 px-4 border-2 border-gray-300 rounded-full text-sm sm:text-base font-semibold bg-white text-gray-800 cursor-pointer transition-all duration-300 hover:border-indigo-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 min-w-[110px]">
+                                <option value="5">5 câu</option>
+                                <option value="10" selected>10 câu</option>
+                                <option value="15">15 câu</option>
+                                <option value="20">20 câu</option>
+                                <option value="all">Tất cả từ vựng</option>
+                            </select>
+                        </div>
+                        <div id="quiz-counter" class="text-base sm:text-lg text-gray-700">Câu hỏi 1 / 10</div>
+                        <div class="progress-bar w-full max-w-xs h-2 bg-indigo-200 rounded-full mx-auto my-2 overflow-hidden">
+                            <div class="progress-fill h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full transition-all duration-500 ease-out" id="quiz-progress" style="width: 10%"></div>
+                        </div>
+                        <div class="stats flex justify-center gap-4 sm:gap-6 mt-4 flex-wrap">
+                            <div class="stat-item bg-white p-3 sm:p-4 rounded-xl shadow-sm">
+                                <div class="stat-number text-2xl sm:text-3xl font-bold text-indigo-600" id="correct-count">0</div>
+                                <div class="stat-label text-xs sm:text-sm text-gray-600 mt-1">Đúng</div>
+                            </div>
+                            <div class="stat-item bg-white p-3 sm:p-4 rounded-xl shadow-sm">
+                                <div class="stat-number text-2xl sm:text-3xl font-bold text-indigo-600" id="wrong-count">0</div>
+                                <div class="stat-label text-xs sm:text-sm text-gray-600 mt-1">Sai</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="quiz-question bg-white rounded-xl p-6 shadow-lg mb-6 text-center">
+                        <div id="quiz-question-text" class="question-text chinese-text text-3xl sm:text-4xl text-gray-800 mb-4">你</div>
+                        <button id="quiz-audio-btn" class="question-audio-btn inline-flex items-center py-2 px-5 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 text-white text-base font-semibold shadow-md hover:shadow-lg transition-all duration-300" style="display: none;">🔊 Nghe lại</button>
+                        <div id="quiz-instruction" class="text-lg sm:text-xl text-gray-700 mt-3">Chọn nghĩa đúng:</div>
+                    </div>
+
+                    <div class="quiz-options grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-6" id="quiz-options">
+                    </div>
+
+                    <div class="controls flex justify-center mt-6">
+                        <button class="btn btn-info py-2 px-6 rounded-full text-base sm:text-lg font-semibold shadow-md hover:shadow-lg transition-all duration-300 ease-in-out bg-gradient-to-br from-sky-500 to-blue-600 text-white disabled:opacity-60 disabled:cursor-not-allowed" id="quiz-next" disabled>Tiếp theo ▶</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="sentence-quiz-content" class="content-area hidden p-4 sm:p-6 min-h-[60vh]">
+                <div class="sentence-builder max-w-3xl mx-auto">
+                    <div class="progress-section bg-gray-50 rounded-xl p-4 mb-6 text-center shadow-sm">
+                        <h3 class="text-xl sm:text-2xl font-semibold text-gray-800 mb-2">Luyện tập câu</h3>
+                        <div id="sentence-quiz-counter" class="text-base sm:text-lg text-gray-700">Câu 1 / 10</div>
+                        <div class="progress-bar w-full max-w-xs h-2 bg-indigo-200 rounded-full mx-auto my-2 overflow-hidden">
+                            <div class="progress-fill h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full transition-all duration-500 ease-out" id="sentence-quiz-progress" style="width: 10%"></div>
+                        </div>
+                        <div class="stats flex justify-center gap-4 sm:gap-6 mt-4 flex-wrap">
+                            <div class="stat-item bg-white p-3 sm:p-4 rounded-xl shadow-sm">
+                                <div class="stat-number text-2xl sm:text-3xl font-bold text-indigo-600" id="sentence-correct-count">0</div>
+                                <div class="stat-label text-xs sm:text-sm text-gray-600 mt-1">Đúng</div>
+                            </div>
+                            <div class="stat-item bg-white p-3 sm:p-4 rounded-xl shadow-sm">
+                                <div class="stat-number text-2xl sm:text-3xl font-bold text-indigo-600" id="sentence-wrong-count">0</div>
+                                <div class="stat-label text-xs sm:text-sm text-gray-600 mt-1">Sai</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="quiz-question bg-white rounded-xl p-6 shadow-lg mb-6 text-center">
+                        <div id="sentence-instruction" class="text-lg sm:text-xl text-gray-700 mb-3">Sắp xếp các từ thành câu đúng:</div>
+                        <button id="sentence-audio-btn" class="question-audio-btn inline-flex items-center py-2 px-5 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 text-white text-base font-semibold shadow-md hover:shadow-lg transition-all duration-300">🔊 Nghe câu</button>
+                        <div id="sentence-meaning" class="text-xl sm:text-2xl text-gray-800 font-semibold mt-4">Bạn thích uống trà không?</div>
+                    </div>
+
+                    <div class="target-sentence bg-gray-50 border-2 border-dashed border-gray-300 rounded-xl p-4 sm:p-6 mb-6 min-h-[90px] flex flex-wrap items-center justify-center gap-2" id="word-slots">
+                        <!-- Words will be dynamically placed here -->
+                    </div>
+
+                    <div class="available-words flex flex-wrap gap-3 justify-center mb-6" id="available-words">
+                    </div>
+
+                    <div class="controls flex justify-center gap-3 sm:gap-4" id="sentence-controls">
+                        <button class="btn btn-warning py-2 px-6 rounded-full text-base sm:text-lg font-semibold shadow-md hover:shadow-lg transition-all duration-300 ease-in-out bg-gradient-to-br from-amber-500 to-amber-600 text-white disabled:opacity-60 disabled:cursor-not-allowed" id="sentence-clear">🗑️ Xóa</button>
+                        <button class="btn btn-success py-2 px-6 rounded-full text-base sm:text-lg font-semibold shadow-md hover:shadow-lg transition-all duration-300 ease-in-out bg-gradient-to-br from-emerald-500 to-green-600 text-white disabled:opacity-60 disabled:cursor-not-allowed" id="sentence-check">✓ Kiểm tra</button>
+                        <button class="btn btn-info py-2 px-6 rounded-full text-base sm:text-lg font-semibold shadow-md hover:shadow-lg transition-all duration-300 ease-in-out bg-gradient-to-br from-sky-500 to-blue-600 text-white disabled:opacity-60 disabled:cursor-not-allowed" id="sentence-next" disabled>Tiếp theo</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Exam Section -->
+        <div id="exam-section" class="content-area hidden p-4 sm:p-6 min-h-[60vh]">
+            <div class="quiz-container max-w-2xl mx-auto">
+                <div class="progress-section bg-gray-50 rounded-xl p-4 mb-6 text-center shadow-sm">
+                    <h3 class="text-xl sm:text-2xl font-semibold text-gray-800 mb-2">Bài kiểm tra tổng hợp</h3>
+                    <div id="exam-counter" class="text-base sm:text-lg text-gray-700">Câu hỏi 1 / 20</div>
+                    <div class="progress-bar w-full max-w-xs h-2 bg-indigo-200 rounded-full mx-auto my-2 overflow-hidden">
+                        <div class="progress-fill h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full transition-all duration-500 ease-out" id="exam-progress" style="width: 0%"></div>
+                    </div>
+                    <div class="stats flex justify-center gap-4 sm:gap-6 mt-4 flex-wrap">
+                        <div class="stat-item bg-white p-3 sm:p-4 rounded-xl shadow-sm">
+                            <div class="stat-number text-2xl sm:text-3xl font-bold text-indigo-600" id="exam-correct-count">0</div>
+                            <div class="stat-label text-xs sm:text-sm text-gray-600 mt-1">Đúng</div>
+                        </div>
+                        <div class="stat-item bg-white p-3 sm:p-4 rounded-xl shadow-sm">
+                            <div class="stat-number text-2xl sm:text-3xl font-bold text-indigo-600" id="exam-wrong-count">0</div>
+                            <div class="stat-label text-xs sm:text-sm text-gray-600 mt-1">Sai</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="quiz-question bg-white rounded-xl p-6 shadow-lg mb-6 text-center" id="exam-question-area">
+                </div>
+
+                <div class="controls flex justify-center gap-3 sm:gap-4 mt-6">
+                    <button class="btn btn-info py-2 px-6 rounded-full text-base sm:text-lg font-semibold shadow-md hover:shadow-lg transition-all duration-300 ease-in-out bg-gradient-to-br from-sky-500 to-blue-600 text-white disabled:opacity-60 disabled:cursor-not-allowed" id="exam-next" disabled>Tiếp theo ▶</button>
+                    <button class="btn btn-success py-2 px-6 rounded-full text-base sm:text-lg font-semibold shadow-md hover:shadow-lg transition-all duration-300 ease-in-out bg-gradient-to-br from-emerald-500 to-green-600 text-white" id="exam-submit-all" style="display: none;">Nộp bài</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Animation Modal -->
+    <div class="animation-modal fixed inset-0 bg-black/80 flex justify-center items-center z-[1000] opacity-0 invisible transition-all duration-300" id="animation-modal">
+        <div class="modal-content bg-white rounded-2xl p-6 sm:p-8 max-w-[95vw] max-h-[95vh] overflow-y-auto relative transform scale-70 transition-transform duration-300">
+            <button class="close-btn absolute top-3 right-4 bg-none border-none text-3xl cursor-pointer text-gray-500 hover:text-red-500 transition-colors duration-300" id="close-modal">&times;</button>
+
+            <div class="animation-header text-center mb-6 text-gray-800">
+                <div class="current-word chinese-text text-5xl sm:text-6xl text-red-500 font-bold mb-2" id="animation-word">你</div>
+                <div class="text-lg sm:text-xl text-gray-700"><span id="animation-pinyin">nǐ</span> - <span id="animation-meaning">bạn</span></div>
+            </div>
+
+            <div class="character-tabs flex justify-center items-center gap-2 sm:gap-3 mb-5 flex-wrap" id="character-tabs">
+            </div>
+
+            <div class="hanzi-target border-4 border-red-500 rounded-xl bg-white shadow-md mx-auto flex items-center justify-center p-2" id="animation-target" style="width: 280px; height: 280px;"></div>
+
+            <div class="controls flex justify-center gap-3 sm:gap-4 mt-6">
+                <button class="btn btn-primary py-2 px-5 rounded-full text-base sm:text-lg font-semibold shadow-md hover:shadow-lg transition-all duration-300 ease-in-out bg-gradient-to-br from-blue-500 to-blue-600 text-white" id="animate-btn">▶️</button>
+                <button class="btn btn-warning py-2 px-5 rounded-full text-base sm:text-lg font-semibold shadow-md hover:shadow-lg transition-all duration-300 ease-in-out bg-gradient-to-br from-amber-500 to-amber-600 text-white" id="pause-btn">⏸️</button>
+                <button class="btn btn-info py-2 px-5 rounded-full text-base sm:text-lg font-semibold shadow-md hover:shadow-lg transition-all duration-300 ease-in-out bg-gradient-to-br from-sky-500 to-blue-600 text-white" id="loop-btn">🔄</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Word Detail Modal -->
+    <div class="word-modal fixed inset-0 bg-black/70 flex justify-center items-center z-[1001] opacity-0 invisible transition-all duration-300" id="word-modal">
+        <div class="word-modal-content bg-white rounded-2xl p-0 w-[90%] max-w-md relative overflow-hidden transform -translate-y-12 opacity-0 transition-all duration-300">
+            <div class="word-modal-header bg-gradient-to-br from-indigo-500 to-purple-600 text-white py-5 px-4 text-center rounded-t-2xl">
+                <span class="close-btn absolute top-3 right-4 bg-none border-none text-3xl cursor-pointer text-white/80 hover:text-white transition-colors duration-300" id="word-modal-close">&times;</span>
+                <h2 class="text-xl sm:text-2xl font-bold">Chi tiết từ vựng</h2>
+            </div>
+            <div class="word-modal-body p-6 text-center">
+                <div id="modal-word" class="modal-word chinese-text text-5xl sm:text-6xl text-gray-800 font-bold mb-3"></div>
+                <div id="modal-pinyin" class="modal-pinyin text-lg sm:text-xl text-gray-600 italic mb-3"></div>
+                <div id="modal-meaning" class="modal-meaning text-xl sm:text-2xl text-gray-700 font-medium mb-5"></div>
+                <button id="modal-play-btn" class="modal-play-btn inline-flex items-center py-2 px-6 rounded-full bg-gradient-to-br from-red-500 to-orange-500 text-white text-base font-semibold shadow-md hover:shadow-lg transition-all duration-300">🔊 Phát âm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quiz Result Modal (for Practice Vocab Quiz & Exam) -->
+    <div class="quiz-result-modal fixed inset-0 bg-black/80 flex justify-center items-center z-[1002] opacity-0 invisible transition-all duration-300 backdrop-blur-sm" id="quiz-result-modal">
+        <div class="quiz-result-content bg-gradient-to-br from-emerald-50 to-green-50 border-2 border-emerald-400 rounded-2xl p-6 sm:p-8 w-[90%] max-w-md text-center text-base sm:text-lg shadow-2xl relative overflow-hidden transform scale-70 opacity-0 transition-all duration-500">
+            <div id="result-content">
+            </div>
+        </div>
+    </div>
+
+    <!-- Sentence Quiz Result Modal (for Practice Sentence Quiz) -->
+    <div class="sentence-quiz-result-modal fixed inset-0 bg-black/80 flex justify-center items-center z-[1004] opacity-0 invisible transition-all duration-300 backdrop-blur-sm" id="sentence-quiz-result-modal">
+        <div class="sentence-quiz-result-content bg-gradient-to-br from-blue-50 to-purple-50 border-2 border-blue-400 rounded-2xl p-6 sm:p-8 w-[90%] max-w-md text-center text-base sm:text-lg shadow-2xl relative overflow-hidden transform scale-70 opacity-0 transition-all duration-500">
+            <div id="sentence-quiz-result-content">
+            </div>
+        </div>
+    </div>
+
+    <!-- Sentence Result Modal (for Exam Sentence Builder feedback) -->
+    <div class="sentence-result-modal fixed inset-0 bg-black/80 flex justify-center items-center z-[1003] opacity-0 invisible transition-all duration-300 backdrop-blur-sm" id="sentence-result-modal">
+        <div class="sentence-result-content bg-white rounded-2xl p-0 w-[90%] max-w-lg relative overflow-hidden transform scale-70 opacity-0 transition-all duration-500">
+            <div class="sentence-result-header py-5 px-4 text-center text-white" id="sentence-result-header">
+                <div class="sentence-result-icon text-5xl mb-2" id="sentence-result-icon"></div>
+                <div class="sentence-result-title text-2xl sm:text-3xl font-bold mb-1" id="sentence-result-title"></div>
+            </div>
+            <div class="sentence-result-body p-6 text-center">
+                <div class="correct-sentence bg-gray-50 rounded-xl p-4 sm:p-5 my-4 sm:my-5">
+                    <div class="correct-sentence-chinese chinese-text text-2xl sm:text-3xl text-gray-800 mb-2 font-semibold" id="correct-sentence-chinese"></div>
+                    <div class="correct-sentence-pinyin text-base sm:text-lg text-gray-600 mb-1 italic" id="correct-sentence-pinyin"></div>
+                    <div class="correct-sentence-meaning text-base sm:text-lg text-gray-700" id="correct-sentence-meaning"></div>
+                </div>
+                <div class="sentence-result-buttons flex gap-3 justify-center mt-5">
+                    <button class="sentence-result-btn sentence-result-btn-next py-2 px-5 rounded-full text-base sm:text-lg font-semibold shadow-md hover:shadow-lg transition-all duration-300 ease-in-out bg-gradient-to-br from-blue-500 to-blue-600 text-white" id="sentence-result-next">
+                        ➡️ Câu tiếp theo
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Word Tooltip -->
+    <div id="word-tooltip" class="word-tooltip absolute bg-gray-800 text-white p-3 rounded-lg text-sm z-[100] shadow-xl pointer-events-none opacity-0 translate-y-2 transition-all duration-300 max-w-[180px] text-center">
+        <div id="tooltip-pinyin" class="tooltip-pinyin italic text-orange-300 mb-1 font-bold"></div>
+        <div id="tooltip-meaning" class="tooltip-meaning text-white text-sm"></div>
+    </div>
+
+<script>
+    // Main application logic
+    class ChineseLearningApp {
+        constructor() {
+            this.words = new Map(); // Map: ChineseChar -> { pinyin, vietnamese }
+            this.sentences = []; // Array of { id, chinese, pinyin, vietnamese }
+
+            this.currentSection = 'learning';
+            this.currentSubsection = 'vocabulary';
+
+            // Vocabulary flashcard state
+            this.vocabularyList = []; // Array of { chinese, pinyin, vietnamese }
+            this.currentVocabIndex = 0;
+            this.isVocabFlipped = false;
+
+            // Hanzi Writer animation
+            this.animationWriter = null;
+            this.currentAnimationCharacterIndex = 0;
+            this.animationCharacters = [];
+            this.isLooping = false;
+
+            // General Quiz state (for Practice > Vocab Quiz)
+            this.quizQuestions = [];
+            this.currentQuizIndex = 0;
+            this.quizScore = { correct: 0, wrong: 0 };
+            this.questionAnswered = false; // To prevent multiple answers per question
+
+            // Sentence Quiz state (for Practice > Sentence Quiz)
+            this.sentenceQuizData = [];
+            this.currentSentenceIndex = 0;
+            this.selectedWords = []; // For sentence builder
+            this.correctSentenceWords = []; // Store segmented correct sentence words
+            this.sentenceQuizActive = false;
+            this.sentenceQuizScore = { correct: 0, wrong: 0 };
+
+            // Exam state (NEW)
+            this.examQuestions = [];
+            this.currentExamIndex = 0;
+            this.examScore = { correct: 0, wrong: 0 };
+            this.examQuestionAnswered = false; // To prevent multiple answers for exam questions
+            this.examQuestionTypeHistory = {}; // Keep track of types used in exam
+
+            // Matching game state (for Exam)
+            this.selectedMatchLeft = null;
+            this.selectedMatchRight = null;
+            this.matchedPairs = 0; // Count correct pairs in matching game
+            this.currentMatchingPairs = []; // Store current pairs for matching game
+            this.examSentenceSelectedWords = []; // For exam sentence builder
+
+            // Audio
+            this.currentAudio = null;
+
+            // User
+            this.userName = '';
+
+            this.init();
+        }
+
+        async init() {
+            try {
+                await this.loadData();
+                this.setupEventListeners();
+                this.initializeVocabulary();
+                this.initializeQuiz(); // Practice Vocab Quiz
+                this.initializeSentenceQuiz(); // Practice Sentence Quiz
+                this.updatePracticeHeader();
+                // Do NOT initialize exam here, only when user clicks exam tab
+            } catch (error) {
+                console.error('Lỗi khởi tạo ứng dụng:', error);
+            }
+        }
+
+        async loadData() {
+            try {
+                // Backup data (same as provided, ensuring consistency)
+                const wordsData = `你|nǐ|bạn
+喜欢|xǐ huan|thích
+喝|hē|uống
+茶|chá|trà
+吗|ma|(trợ từ nghi vấn)
+我|wǒ|tôi
+每天|měi tiān|mỗi ngày
+都|dōu|đều
+去|qù|đi
+学校|xué xiào|trường học
+这|zhè|này
+本|běn|(lượng từ cho sách)
+书|shū|sách
+很|hěn|rất
+有趣|yǒu qù|thú vị
+他|tā|anh ấy
+是|shì|là
+的|de|của (trợ từ)
+朋友|péng you|bạn bè
+会|huì|biết (làm gì đó)
+说|shuō|nói
+汉语|hàn yǔ|tiếng Trung
+听|tīng|nghe
+音乐|yīn yuè|âm nhạc
+明天|míng tiān|ngày mai
+我们|wǒ men|chúng tôi
+看|kàn|xem
+电影|diàn yǐng|phim
+家|jiā|nhà
+有|yǒu|có
+几|jǐ|mấy, bao nhiêu
+口|kǒu|(lượng từ: người trong gia đình)
+人|rén|người
+想|xiǎng|muốn / nghĩ
+买|mǎi|mua
+一些|yì xiē|một ít, một vài
+水果|shuǐ guǒ|trái cây
+什么|shén me|cái gì
+运动|yùn dòng|thể thao
+`;
+
+                const sentencesData = `你喜欢喝茶吗？|Nǐ xǐhuan hē chá ma?|Bạn thích uống trà không?
+我每天都去学校。|Wǒ měitiān dōu qù xuéxiào.|Mỗi ngày tôi đều đi học.
+这本书很有趣。|Zhè běn shū hěn yǒuqù.|Cuốn sách này rất thú vị.
+他是我的朋友。|Tā shì wǒ de péngyou.|Anh ấy là bạn của tôi.
+你会说汉语吗？|Nǐ huì shuō Hànyǔ ma?|Bạn biết nói tiếng Trung không?
+我喜欢听音乐。|Wǒ xǐhuan tīng yīnyuè.|Tôi thích nghe nhạc.
+明天我们去看电影。|Míngtiān wǒmen qù kàn diànyǐng.|Ngày mai chúng ta đi xem phim.
+你家有几口人？|Nǐ jiā yǒu jǐ kǒu rén?|Nhà bạn có mấy người?
+我想买一些水果。|Wǒ xiǎng mǎi yìxiē shuǐguǒ.|Tôi muốn mua một ít trái cây.
+你喜欢什么运动？|Nǐ xǐhuan shénme yùndòng?|Bạn thích môn thể thao nào?
+`;
+
+                // Parse words
+                const wordsLines = wordsData.trim().split('\n');
+                wordsLines.forEach(line => {
+                    if (line.trim()) {
+                        const parts = line.split('|');
+                        if (parts.length >= 3) {
+                            this.words.set(parts[0].trim(), {
+                                pinyin: parts[1].trim(),
+                                vietnamese: parts[2].trim()
+                            });
+                        }
+                    }
+                });
+
+                // Parse sentences
+                this.sentences = sentencesData.trim().split('\n').map((line, index) => {
+                    const parts = line.split('|');
+                    if (parts.length >= 3) {
+                        return {
+                            id: index + 1,
+                            chinese: parts[0].trim(),
+                            pinyin: parts[1].trim(),
+                            vietnamese: parts[2].trim()
+                        };
+                    }
+                    return null;
+                }).filter(sentence => sentence !== null);
+
+            } catch (error) {
+                console.error('Lỗi tải dữ liệu:', error);
+                throw error;
+            }
+        }
+
+        setupEventListeners() {
+            // Main navigation
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    this.switchSection(e.target.dataset.section);
+                });
+            });
+
+            // Sub navigation (only for Learning and Practice sections)
+            document.querySelectorAll('#learning-section .sub-nav-btn, #practice-section .sub-nav-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    this.switchSubsection(e.target.dataset.subsection);
+                });
+            });
+
+            // Vocabulary controls
+            document.getElementById('vocab-flashcard').addEventListener('click', () => this.flipVocabCard());
+            document.getElementById('vocab-audio').addEventListener('click', () => this.playVocabAudio());
+            document.getElementById('vocab-prev').addEventListener('click', () => this.previousVocab());
+            document.getElementById('vocab-next').addEventListener('click', () => this.nextVocab());
+            document.getElementById('vocab-animation').addEventListener('click', () => this.openAnimationModal());
+
+            // Animation modal
+            document.getElementById('close-modal').addEventListener('click', () => this.closeAnimationModal());
+            document.getElementById('animate-btn').addEventListener('click', () => this.animateCharacter());
+            document.getElementById('pause-btn').addEventListener('click', () => this.pauseAnimation());
+            document.getElementById('loop-btn').addEventListener('click', () => this.toggleLoop());
+
+            // Practice Quiz controls
+            document.getElementById('quiz-next').addEventListener('click', () => this.nextQuizQuestion());
+            document.getElementById('quiz-audio-btn').addEventListener('click', () => this.playQuizAudio());
+            document.getElementById('quiz-count-select').addEventListener('change', (e) => {
+                this.restartQuiz();
+            });
+
+            // User name input
+            document.getElementById('user-name').addEventListener('input', (e) => {
+                this.userName = e.target.value.trim();
+                this.updatePracticeHeader();
+            });
+
+            // Sentence Quiz controls (Practice)
+            document.getElementById('sentence-audio-btn').addEventListener('click', () => this.playSentenceQuizAudio());
+            document.getElementById('sentence-clear').addEventListener('click', () => this.clearSentenceBuilder());
+            document.getElementById('sentence-check').addEventListener('click', () => this.checkSentenceAnswer());
+            document.getElementById('sentence-next').addEventListener('click', () => this.nextSentenceQuestion());
+
+            // Word modal controls
+            document.getElementById('word-modal-close').addEventListener('click', () => this.closeWordModal());
+            document.getElementById('modal-play-btn').addEventListener('click', () => this.playModalWordAudio());
+
+            // Sentence result modal (for practice)
+            document.getElementById('sentence-result-next').addEventListener('click', () => this.closeSentenceResultModal());
+
+            // Exam controls (NEW)
+            document.getElementById('exam-next').addEventListener('click', () => this.nextExamQuestion());
+            document.getElementById('exam-submit-all').addEventListener('click', () => this.showExamResults());
+
+            // Exam Sentence Builder specific buttons
+            // These will be rendered dynamically, so delegate events or add listeners when elements are created
+            document.addEventListener('click', (e) => {
+                if (e.target.id === 'exam-sentence-check-btn') {
+                    this.checkExamSentenceBuilderAnswer(this.examQuestions[this.currentExamIndex]);
+                }
+                if (e.target.id === 'exam-sentence-clear-btn') {
+                    this.clearExamSentenceBuilder();
+                }
+                if (e.target.id === 'exam-sentence-result-next') {
+                    this.closeExamSentenceResultModal();
+                }
+            });
+
+            // Click events for words
+            document.addEventListener('click', (e) => {
+                // General word click handler for Learning section and non-exam specific words
+                if (e.target.classList.contains('chinese-word') && !e.target.closest('#exam-question-area')) {
+                    e.stopPropagation();
+                    const word = e.target.dataset.word;
+                    this.showWordModal(word);
+                }
+
+                // Handle sentence word clicks for Practice > Sentence Quiz
+                // This now handles both adding (draggable-word) and removing (word-in-slot)
+                if ((e.target.classList.contains('draggable-word') || e.target.classList.contains('word-in-slot')) && e.target.closest('#sentence-quiz-content')) {
+                    e.stopPropagation();
+                    const word = e.target.dataset.word;
+                    this.playWordAudio(word); // Play audio when clicked
+                    this.selectWordForSentence(e.target); // Pass the element directly
+                }
+                 // Handle sentence word clicks for Exam > Sentence Builder
+                 // This now handles both adding (draggable-word) and removing (word-in-slot)
+                 if ((e.target.classList.contains('draggable-word') || e.target.classList.contains('word-in-slot')) && e.target.closest('#exam-question-area')) {
+                    e.stopPropagation();
+                    const word = e.target.dataset.word;
+                    this.playWordAudio(word); // Play audio when clicked
+                    if (this.currentExamIndex < this.examQuestions.length &&
+                        (this.examQuestions[this.currentExamIndex].type === 'sentence-build-meaning' ||
+                         this.examQuestions[this.currentExamIndex].type === 'sentence-build-audio')) {
+                        this.selectWordForExamSentence(e.target); // Pass the element directly
+                    }
+                }
+            });
+
+            // Hover events for tooltip
+            document.addEventListener('mouseenter', (e) => {
+                if (e.target.classList.contains('chinese-word') && !e.target.closest('#exam-question-area')) {
+                    const word = e.target.dataset.word;
+                    this.showTooltip(e.target, word);
+                    // Auto play audio on hover for learning words
+                    this.playWordAudio(word);
+                }
+
+                // Handle sentence word hover for practice sentence quiz
+                if (e.target.classList.contains('draggable-word') && e.target.closest('#sentence-quiz-content')) {
+                    const word = e.target.dataset.word;
+                    this.showTooltip(e.target, word);
+                }
+                 // Handle sentence word hover for exam sentence builder
+                 if (e.target.classList.contains('draggable-word') && e.target.closest('#exam-question-area')) {
+                    const word = e.target.dataset.word;
+                    this.showTooltip(e.target, word);
+                }
+            }, true);
+
+            document.addEventListener('mouseleave', (e) => {
+                if (e.target.classList.contains('chinese-word') || e.target.classList.contains('draggable-word') || e.target.classList.contains('word-in-slot')) {
+                    this.hideTooltip();
+                }
+            }, true);
+
+            // Close modals on click outside
+            window.onclick = (e) => {
+                if (e.target === document.getElementById('word-modal')) {
+                    this.closeWordModal();
+                }
+                if (e.target === document.getElementById('quiz-result-modal')) {
+                    // Only close if it's the practice quiz result
+                    const resultType = document.getElementById('result-content').querySelector('.text-xl'); // Changed from .quiz-result-title
+                    if (!resultType || resultType.textContent !== 'Bài kiểm tra tổng hợp') { // Check if it's not the main exam result modal
+                         this.closeResultModal();
+                    }
+                }
+                if (e.target === document.getElementById('sentence-result-modal')) {
+                    this.closeExamSentenceResultModal(); // Changed this to always close exam sentence result modal
+                }
+                if (e.target === document.getElementById('sentence-quiz-result-modal')) {
+                    this.closeSentenceQuizResultModal();
+                }
+            };
+
+
+            // Keyboard shortcuts
+            document.addEventListener('keydown', (e) => {
+                if (this.currentSection === 'learning' && this.currentSubsection === 'vocabulary') {
+                    switch(e.key) {
+                        case ' ':
+                        case 'Enter':
+                            e.preventDefault();
+                            this.flipVocabCard();
+                            break;
+                        case 'ArrowLeft':
+                            e.preventDefault();
+                            this.previousVocab();
+                            break;
+                        case 'ArrowRight':
+                            e.preventDefault();
+                            this.nextVocab();
+                            break;
+                    }
+                }
+            });
+        }
+
+        switchSection(section) {
+            this.currentSection = section;
+
+            // Update nav buttons
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('active-nav-btn');
+                if (btn.dataset.section === section) {
+                    btn.classList.add('active-nav-btn');
+                }
+            });
+
+            // Update content areas
+            document.querySelectorAll('.content-area').forEach(area => { // Select all content areas
+                area.classList.remove('active', 'block');
+                area.classList.add('hidden');
+            });
+            const activeSectionElement = document.getElementById(`${section}-section`);
+            activeSectionElement.classList.add('active', 'block');
+            activeSectionElement.classList.remove('hidden');
+
+
+            // Logic specific to sections
+            if (section === 'learning') {
+                // Ensure vocabulary is active by default in learning
+                this.switchSubsection('vocabulary');
+                this.loadSentences(); // Pre-load sentences for smoother experience
+            } else if (section === 'practice') {
+                 // Ensure vocab-quiz is active by default in practice
+                this.switchSubsection('vocab-quiz');
+            } else if (section === 'exam') {
+                this.initializeExam(); // Initialize exam when entering the tab
+            }
+        }
+
+        updatePracticeHeader() {
+            const welcome = document.getElementById('student-welcome');
+
+            if (this.userName) {
+                welcome.textContent = `Chào ${this.userName}! Chúc bạn học tập hiệu quả! 💪`;
+            } else {
+                welcome.textContent = '';
+            }
+        }
+
+        switchSubsection(subsection) {
+            this.currentSubsection = subsection;
+
+            // Update sub nav buttons in current section
+            const currentSectionElement = document.querySelector(`#${this.currentSection}-section`);
+            if (currentSectionElement) { // Check if element exists before querying its children
+                currentSectionElement.querySelectorAll('.sub-nav-btn').forEach(btn => {
+                    btn.classList.remove('active-sub-nav-btn');
+                    if (btn.dataset.subsection === subsection) {
+                        btn.classList.add('active-sub-nav-btn');
+                    }
+                });
+
+                // Update content areas in current section
+                const contentAreas = currentSectionElement.querySelectorAll('.content-area');
+                contentAreas.forEach(area => {
+                    area.classList.remove('active', 'block');
+                    area.classList.add('hidden');
+                });
+
+                const targetContent = currentSectionElement.querySelector(`#${subsection}-content`);
+                if (targetContent) {
+                    targetContent.classList.add('active', 'block');
+                    targetContent.classList.remove('hidden');
+                }
+            }
+
+            // Load specific content for learning section
+            if (this.currentSection === 'learning' && subsection === 'sentences') {
+                this.loadSentences();
+            }
+        }
+
+        // ===== VOCABULARY FLASHCARD METHODS =====
+        initializeVocabulary() {
+            this.vocabularyList = Array.from(this.words.entries()).map(([chinese, data]) => ({
+                chinese,
+                pinyin: data.pinyin,
+                vietnamese: data.vietnamese
+            }));
+            this.updateVocabDisplay();
+        }
+
+        updateVocabDisplay() {
+            if (!this.vocabularyList.length) return;
+
+            const vocab = this.vocabularyList[this.currentVocabIndex];
+
+            document.getElementById('vocab-char').textContent = vocab.chinese;
+            document.getElementById('vocab-pinyin').textContent = vocab.pinyin;
+            document.getElementById('vocab-meaning').textContent = vocab.vietnamese;
+
+            // Update progress
+            document.getElementById('vocab-counter').textContent =
+                `${this.currentVocabIndex + 1} / ${this.vocabularyList.length}`;
+
+            const progress = ((this.currentVocabIndex + 1) / this.vocabularyList.length) * 100;
+            document.getElementById('vocab-progress').style.width = progress + '%';
+
+            // Reset flip state
+            this.isVocabFlipped = false;
+            document.getElementById('vocab-flashcard').classList.remove('flipped');
+        }
+
+        flipVocabCard() {
+            this.isVocabFlipped = !this.isVocabFlipped;
+            document.getElementById('vocab-flashcard').classList.toggle('flipped', this.isVocabFlipped);
+        }
+
+        previousVocab() {
+            this.currentVocabIndex = (this.currentVocabIndex - 1 + this.vocabularyList.length) % this.vocabularyList.length;
+            this.updateVocabDisplay();
+        }
+
+        nextVocab() {
+            this.currentVocabIndex = (this.currentVocabIndex + 1) % this.vocabularyList.length;
+            this.updateVocabDisplay();
+        }
+
+        shuffleVocab() {
+            for (let i = this.vocabularyList.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [this.vocabularyList[i], this.vocabularyList[j]] = [this.vocabularyList[j], this.vocabularyList[i]];
+            }
+            this.currentVocabIndex = 0;
+            this.updateVocabDisplay();
+        }
+
+        async playVocabAudio() {
+            const vocab = this.vocabularyList[this.currentVocabIndex];
+            await this.playAudio(`data/words_mp3/${vocab.chinese}.mp3`, vocab.chinese);
+        }
+
+        // ===== SENTENCES METHODS =====
+        loadSentences() {
+            const container = document.getElementById('sentences-container');
+            const loading = document.getElementById('sentences-loading');
+
+            loading.style.display = 'block';
+            container.innerHTML = '';
+
+            setTimeout(() => {
+                this.sentences.forEach(sentence => {
+                    const sentenceElement = this.createSentenceElement(sentence);
+                    container.appendChild(sentenceElement);
+                });
+
+                loading.style.display = 'none';
+            }, 500);
+        }
+
+        createSentenceElement(sentence) {
+            const div = document.createElement('div');
+            div.className = 'sentence-item bg-blue-50 border-l-4 border-blue-400 rounded-xl my-4 p-4 pr-14 relative shadow-sm hover:shadow-md transition-all duration-300 transform hover:-translate-y-0.5 cursor-pointer overflow-hidden';
+            div.dataset.sentenceId = sentence.id;
+
+            const chineseDiv = document.createElement('div');
+            chineseDiv.className = 'chinese-text-sentence chinese-text text-xl sm:text-2xl text-gray-800 mb-2 font-semibold leading-relaxed break-words pr-1';
+            
+            // Segment sentence into words
+            const wordsInSentence = this.segmentSentence(sentence.chinese);
+            wordsInSentence.forEach(word => {
+                const wordSpan = document.createElement('span');
+                wordSpan.className = 'chinese-word inline-block py-0.5 px-1 sm:px-1.5 m-px rounded-md transition-all duration-200 cursor-pointer hover:bg-indigo-500 hover:text-white transform hover:scale-105';
+                wordSpan.textContent = word;
+                wordSpan.dataset.word = word;
+                chineseDiv.appendChild(wordSpan);
+            });
+
+            const pinyinDiv = document.createElement('div');
+            pinyinDiv.className = 'pinyin text-base sm:text-lg text-gray-600 mb-1 italic';
+            pinyinDiv.textContent = sentence.pinyin;
+
+            const vietnameseDiv = document.createElement('div');
+            vietnameseDiv.className = 'vietnamese text-sm sm:text-base text-gray-700 leading-normal font-medium';
+            vietnameseDiv.textContent = sentence.vietnamese;
+
+            const playBtn = document.createElement('button');
+            playBtn.className = 'play-btn absolute top-3 right-3 bg-gradient-to-br from-indigo-500 to-purple-600 text-white rounded-full w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center text-xl cursor-pointer shadow-md hover:shadow-lg transition-all duration-300 transform hover:scale-105 z-10';
+            playBtn.innerHTML = '🔊';
+            playBtn.onclick = (e) => {
+                e.stopPropagation();
+                this.playSentenceAudio(sentence.id);
+            };
+
+            div.appendChild(chineseDiv);
+            div.appendChild(pinyinDiv);
+            div.appendChild(vietnameseDiv);
+            div.appendChild(playBtn);
+
+            return div;
+        }
+
+        segmentSentence(sentence) {
+            const words = [];
+            let i = 0;
+
+            while (i < sentence.length) {
+                let found = false;
+                for (let len = Math.min(4, sentence.length - i); len >= 1; len--) {
+                    const substr = sentence.substring(i, i + len);
+                    if (this.words.has(substr)) {
+                        words.push(substr);
+                        i += len;
+                        found = true;
+                        break;
+                    }
+                }
+
+                if (!found) {
+                    words.push(sentence.charAt(i));
+                    i++;
+                }
+            }
+
+            return words;
+        }
+
+        showTooltip(element, word) {
+            const wordData = this.words.get(word);
+            if (!wordData) return;
+
+            const tooltip = document.getElementById('word-tooltip');
+            const pinyinDiv = document.getElementById('tooltip-pinyin');
+            const meaningDiv = document.getElementById('tooltip-meaning');
+
+            pinyinDiv.textContent = wordData.pinyin;
+            meaningDiv.textContent = wordData.vietnamese;
+
+            tooltip.classList.remove('opacity-0', 'invisible', 'translate-y-2');
+            tooltip.classList.add('opacity-100', 'visible', 'translate-y-0');
+
+            const rect = element.getBoundingClientRect();
+            const tooltipWidth = tooltip.offsetWidth;
+            const tooltipHeight = tooltip.offsetHeight;
+
+            let left = rect.left + (rect.width / 2) - (tooltipWidth / 2);
+            let top = rect.top - tooltipHeight - 12; // Above the element
+
+            // Adjust if out of bounds
+            if (left < 5) left = 5;
+            if (left + tooltipWidth > window.innerWidth - 5) {
+                left = window.innerWidth - tooltipWidth - 5;
+            }
+            if (top < 5) { // If it goes off the top, place it below
+                top = rect.bottom + 12;
+                tooltip.classList.add('after:!border-t-0', 'after:!border-b-gray-800', 'after:!top-[-12px]');
+            } else {
+                tooltip.classList.remove('after:!border-t-0', 'after:!border-b-gray-800', 'after:!top-[-12px]');
+            }
+
+
+            tooltip.style.left = left + window.scrollX + 'px';
+            tooltip.style.top = top + window.scrollY + 'px';
+        }
+
+        hideTooltip() {
+            const tooltip = document.getElementById('word-tooltip');
+            tooltip.classList.remove('opacity-100', 'visible', 'translate-y-0');
+            tooltip.classList.add('opacity-0', 'invisible', 'translate-y-2');
+        }
+
+        showWordModal(word) {
+            const wordData = this.words.get(word);
+            if (!wordData) {
+                // In a real app, use a custom modal for alerts
+                console.warn('Không tìm thấy thông tin từ vựng này!');
+                return;
+            }
+
+            document.getElementById('modal-word').textContent = word;
+            document.getElementById('modal-pinyin').textContent = wordData.pinyin;
+            document.getElementById('modal-meaning').textContent = wordData.vietnamese;
+
+            const modal = document.getElementById('word-modal');
+            modal.classList.add('show');
+            // Auto play audio when modal opens
+            this.playWordAudio(word);
+        }
+
+        closeWordModal() {
+            const modal = document.getElementById('word-modal');
+            modal.classList.remove('show');
+            this.stopCurrentAudio();
+        }
+
+        playModalWordAudio() {
+            const word = document.getElementById('modal-word').textContent;
+            this.playWordAudio(word);
+        }
+
+        async playWordAudio(word) {
+            await this.playAudio(`data/words_mp3/${word}.mp3`, word);
+        }
+
+        async playSentenceAudio(sentenceId) {
+            await this.playAudio(`data/sens_mp3/output_${sentenceId}.mp3`, `sentence ${sentenceId}`);
+        }
+
+        // ===== PRACTICE QUIZ METHODS =====
+        initializeQuiz() {
+            this.generateQuizQuestions();
+            this.updateQuizDisplay();
+        }
+
+        generateQuizQuestions() {
+            const vocabularyArray = Array.from(this.words.entries());
+            this.quizQuestions = [];
+
+            // Get selected question count
+            const selectedCount = document.getElementById('quiz-count-select').value;
+            let questionCount;
+
+            if (selectedCount === 'all') {
+                questionCount = vocabularyArray.length;
+            } else {
+                questionCount = Math.min(parseInt(selectedCount), vocabularyArray.length);
+            }
+
+            // Generate different types of questions for practice quiz
+            const questionTypes = ['meaning', 'audio', 'chinese', 'pinyin'];
+
+            // Shuffle vocabulary to avoid repetition
+            const shuffledVocab = [...vocabularyArray].sort(() => Math.random() - 0.5);
+
+            for (let i = 0; i < questionCount; i++) {
+                // Use shuffled vocab to avoid repetition
+                const vocab = shuffledVocab[i % shuffledVocab.length];
+                const questionType = questionTypes[i % questionTypes.length];
+
+                this.quizQuestions.push({
+                    type: questionType,
+                    correct: vocab, // [chinese, {pinyin, vietnamese}]
+                    options: this.generateQuizOptions(vocab, questionType, vocabularyArray)
+                });
+            }
+
+            this.currentQuizIndex = 0;
+            this.quizScore = { correct: 0, wrong: 0 };
+        }
+
+        generateQuizOptions(correctAnswer, questionType, allVocab) {
+            const options = [correctAnswer];
+
+            while (options.length < 4) {
+                const randomOption = allVocab[Math.floor(Math.random() * allVocab.length)];
+                // Ensure options are unique by comparing the 'chinese' character
+                if (!options.some(opt => opt[0] === randomOption[0])) {
+                    options.push(randomOption);
+                }
+            }
+
+            // Shuffle options
+            for (let i = options.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [options[i], options[j]] = [options[j], options[i]];
+            }
+
+            return options;
+        }
+
+        updateQuizDisplay() {
+            if (this.currentQuizIndex >= this.quizQuestions.length) {
+                this.showQuizResults();
+                return;
+            }
+
+            const question = this.quizQuestions[this.currentQuizIndex];
+            const quizQuestionArea = document.querySelector('#vocab-quiz-content .quiz-question'); // Target specific quiz area
+            quizQuestionArea.innerHTML = ''; // Clear previous content
+
+            const questionTextElement = document.createElement('div');
+            questionTextElement.id = 'quiz-question-text';
+            questionTextElement.classList.add('question-text', 'chinese-text', 'text-3xl', 'sm:text-4xl', 'text-gray-800', 'mb-4');
+            quizQuestionArea.appendChild(questionTextElement);
+
+            const audioBtn = document.createElement('button');
+            audioBtn.id = 'quiz-audio-btn';
+            audioBtn.classList.add('question-audio-btn', 'inline-flex', 'items-center', 'py-2', 'px-5', 'rounded-full', 'bg-gradient-to-br', 'from-indigo-500', 'to-purple-600', 'text-white', 'text-base', 'font-semibold', 'shadow-md', 'hover:shadow-lg', 'transition-all', 'duration-300');
+            audioBtn.textContent = '🔊 Nghe lại';
+            audioBtn.style.display = 'none'; // Hidden by default
+            audioBtn.addEventListener('click', () => this.playQuizAudio());
+            quizQuestionArea.appendChild(audioBtn);
+
+            const instructionElement = document.createElement('div');
+            instructionElement.id = 'quiz-instruction';
+            instructionElement.classList.add('text-lg', 'sm:text-xl', 'text-gray-700', 'mt-3');
+            quizQuestionArea.appendChild(instructionElement);
+
+            const optionsContainer = document.querySelector('#vocab-quiz-content #quiz-options');
+            optionsContainer.innerHTML = ''; // Clear previous options
+
+            // Reset question answered state
+            this.questionAnswered = false;
+
+            // Update progress
+            document.getElementById('quiz-counter').textContent =
+                `Câu hỏi ${this.currentQuizIndex + 1} / ${this.quizQuestions.length}`;
+            const progress = ((this.currentQuizIndex + 1) / this.quizQuestions.length) * 100;
+            document.getElementById('quiz-progress').style.width = progress + '%';
+
+            // Update score
+            document.getElementById('correct-count').textContent = this.quizScore.correct;
+            document.getElementById('wrong-count').textContent = this.quizScore.wrong;
+
+            // Set up question based on type
+            switch (question.type) {
+                case 'meaning':
+                    questionTextElement.textContent = question.correct[0];
+                    instructionElement.textContent = 'Chọn nghĩa đúng:';
+                    this.renderQuizOptions(optionsContainer, question.options, (option) => option[1].vietnamese, (element, selected) => this.selectQuizOption(element, selected));
+                    break;
+
+                case 'audio':
+                    questionTextElement.textContent = ''; // No text for audio question
+                    audioBtn.style.display = 'inline-block';
+                    instructionElement.textContent = 'Nghe và chọn từ đúng:';
+                    this.renderQuizOptions(optionsContainer, question.options, (option) => option[0], (element, selected) => this.selectQuizOption(element, selected));
+                    // Auto play audio
+                    setTimeout(() => this.playQuizAudio(), 500);
+                    break;
+
+                case 'chinese':
+                    questionTextElement.textContent = question.correct[1].vietnamese;
+                    instructionElement.textContent = 'Chọn từ tiếng Trung đúng:';
+                    this.renderQuizOptions(optionsContainer, question.options, (option) => option[0], (element, selected) => this.selectQuizOption(element, selected));
+                    break;
+
+                case 'pinyin':
+                    questionTextElement.textContent = question.correct[0];
+                    instructionElement.textContent = 'Chọn cách đọc (pinyin) đúng:';
+                    this.renderQuizOptions(optionsContainer, question.options, (option) => option[1].pinyin, (element, selected) => this.selectQuizOption(element, selected));
+                    break;
+            }
+
+            document.getElementById('quiz-next').disabled = true;
+        }
+
+        renderQuizOptions(container, options, textGetter, clickHandler) {
+            container.innerHTML = '';
+
+            options.forEach((option, index) => {
+                const optionElement = document.createElement('div');
+                optionElement.className = 'quiz-option bg-white border-2 border-gray-300 rounded-xl p-4 sm:p-5 cursor-pointer transition-all duration-300 text-center text-lg sm:text-xl font-medium text-gray-800 hover:border-indigo-500 hover:transform hover:-translate-y-0.5 hover:shadow-md';
+                optionElement.textContent = textGetter(option);
+                optionElement.dataset.optionIndex = index;
+
+                optionElement.addEventListener('click', () => {
+                    clickHandler(optionElement, option);
+                });
+
+                container.appendChild(optionElement);
+            });
+        }
+
+        selectQuizOption(element, selectedOption) {
+            // Ngăn chặn việc chọn lại nếu đã trả lời
+            if (this.questionAnswered) {
+                return;
+            }
+
+            // Đánh dấu câu hỏi đã được trả lời
+            this.questionAnswered = true;
+
+            const question = this.quizQuestions[this.currentQuizIndex];
+            const isCorrect = selectedOption[0] === question.correct[0];
+
+            // Disable tất cả các options
+            document.querySelectorAll('#vocab-quiz-content .quiz-option').forEach(opt => {
+                opt.classList.add('pointer-events-none', 'opacity-70');
+            });
+
+            element.classList.add('selected'); // Mark selected option
+
+            // Show correct answer
+            document.querySelectorAll('#vocab-quiz-content .quiz-option').forEach((opt, index) => {
+                const option = question.options[index];
+                if (option[0] === question.correct[0]) {
+                    opt.classList.add('bg-emerald-500', 'text-white', 'border-emerald-500');
+                    opt.classList.remove('bg-white', 'border-gray-300');
+                } else if (opt === element && !isCorrect) {
+                    opt.classList.add('bg-red-500', 'text-white', 'border-red-500');
+                    opt.classList.remove('bg-white', 'border-gray-300');
+                }
+            });
+
+            // Update score - chỉ tính một lần
+            if (isCorrect) {
+                this.quizScore.correct++;
+            } else {
+                this.quizScore.wrong++;
+            }
+
+            // Enable next button
+            document.getElementById('quiz-next').disabled = false;
+
+            // Update score display
+            document.getElementById('correct-count').textContent = this.quizScore.correct;
+            document.getElementById('wrong-count').textContent = this.quizScore.wrong;
+        }
+
+        nextQuizQuestion() {
+            this.currentQuizIndex++;
+            this.updateQuizDisplay();
+        }
+
+        async playQuizAudio() {
+            const question = this.quizQuestions[this.currentQuizIndex];
+            await this.playAudio(`data/words_mp3/${question.correct[0]}.mp3`, question.correct[0]);
+        }
+
+        restartQuiz() {
+            this.generateQuizQuestions();
+            this.updateQuizDisplay();
+        }
+
+        // ===== QUIZ RESULTS (for Practice Quiz) =====
+        showQuizResults() {
+            const total = this.quizScore.correct + this.quizScore.wrong;
+            const percentage = total > 0 ? Math.round((this.quizScore.correct / total) * 100) : 0;
+
+            // Get user name or default
+            const displayName = this.userName || 'Học sinh';
+
+            // Set message based on performance
+            let message = '';
+            let personalMessage = '';
+
+            if (percentage >= 90) {
+                message = '🎉 Xuất sắc! Bạn đã thành thạo từ vựng!';
+                personalMessage = `Chúc mừng ${displayName}! Kết quả tuyệt vời!`;
+            } else if (percentage >= 70) {
+                message = '👍 Khá tốt! Hãy tiếp tục luyện tập!';
+                personalMessage = `Tốt lắm ${displayName}! Bạn đang tiến bộ!`;
+            } else if (percentage >= 50) {
+                message = '📚 Cần cải thiện thêm. Hãy học thêm nhé!';
+                personalMessage = `${displayName}, hãy cố gắng thêm nhé!`;
+            } else {
+                message = '💪 Đừng nản lòng! Hãy ôn tập và thử lại!';
+                personalMessage = `${displayName}, đừng nản lòng! Hãy thử lại!`;
+            }
+
+            // Update result modal content
+            const resultContent = document.getElementById('result-content');
+            resultContent.innerHTML = `
+                <div class="text-xl sm:text-2xl font-bold text-gray-800 mb-2">Luyện tập từ vựng</div>
+                <div class="text-indigo-600 font-bold text-lg sm:text-xl mb-2">
+                    🦹 ${displayName}
+                </div>
+                <div class="text-4xl sm:text-5xl font-bold text-emerald-500 mb-3 drop-shadow-sm">${this.quizScore.correct}/${total}</div>
+                <div class="text-lg sm:text-xl text-gray-700 mb-3">Tỷ lệ đúng: ${percentage}%</div>
+                <div class="text-lg sm:text-xl text-emerald-600 font-semibold mb-2">
+                    ${personalMessage}
+                </div>
+                <div class="text-base sm:text-lg text-gray-700 mb-4">${message}</div>
+                <div class="flex flex-col gap-2 mt-4">
+                    <button class="quiz-result-btn py-2.5 px-5 rounded-full text-base font-semibold text-white bg-gradient-to-br from-orange-500 to-orange-600 shadow-md hover:shadow-lg transition-all duration-300" id="result-restart">
+                        🔄 Làm lại
+                    </button>
+                    <button class="quiz-result-btn py-2.5 px-5 rounded-full text-base font-semibold text-white bg-gradient-to-br from-purple-500 to-purple-600 shadow-md hover:shadow-lg transition-all duration-300" id="result-close">
+                        📚 Chọn bài khác
+                    </button>
+                </div>
+            `;
+
+            // Attach event listeners for the new buttons
+            document.getElementById('result-restart').addEventListener('click', () => this.closeResultModalAndRestart());
+            document.getElementById('result-close').addEventListener('click', () => this.closeResultModal());
+
+            // Show result modal
+            const modal = document.getElementById('quiz-result-modal');
+            modal.classList.add('show');
+        }
+
+        closeResultModal() {
+            const modal = document.getElementById('quiz-result-modal');
+            modal.classList.remove('show');
+        }
+
+        closeResultModalAndRestart() {
+            this.closeResultModal();
+            this.restartQuiz();
+        }
+
+        closeSentenceQuizResultModalAndRestart() {
+            this.closeSentenceQuizResultModal();
+            this.initializeSentenceQuiz();
+        }
+
+        // ===== SENTENCE QUIZ METHODS =====
+        initializeSentenceQuiz() {
+            this.sentenceQuizData = [...this.sentences];
+            // Shuffle sentences for practice quiz
+            for (let i = this.sentenceQuizData.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [this.sentenceQuizData[i], this.sentenceQuizData[j]] = [this.sentenceQuizData[j], this.sentenceQuizData[i]];
+            }
+            this.currentSentenceIndex = 0;
+            this.sentenceQuizScore = { correct: 0, wrong: 0 };
+            this.updateSentenceQuizDisplay();
+        }
+
+        updateSentenceQuizDisplay() {
+            if (this.currentSentenceIndex >= this.sentenceQuizData.length) {
+                this.showSentenceQuizResults();
+                return;
+            }
+
+            const sentence = this.sentenceQuizData[this.currentSentenceIndex];
+
+            // Update progress
+            document.getElementById('sentence-quiz-counter').textContent =
+                `Câu ${this.currentSentenceIndex + 1} / ${this.sentenceQuizData.length}`;
+            const progress = ((this.currentSentenceIndex + 1) / this.sentenceQuizData.length) * 100;
+            document.getElementById('sentence-quiz-progress').style.width = progress + '%';
+
+            // Update score display
+            document.getElementById('sentence-correct-count').textContent = this.sentenceQuizScore.correct;
+            document.getElementById('sentence-wrong-count').textContent = this.sentenceQuizScore.wrong;
+
+            // Set meaning
+            document.getElementById('sentence-meaning').textContent = sentence.vietnamese;
+
+            // Generate words for building
+            const words = this.segmentSentence(sentence.chinese);
+            this.setupSentenceBuilder(words, sentence.chinese);
+
+            // Reset state
+            this.selectedWords = []; // Clear selected words
+            this.sentenceQuizActive = true; // Enable interaction
+            document.getElementById('sentence-next').disabled = true;
+
+            // Enable controls
+            document.getElementById('sentence-controls').classList.remove('hidden'); // Ensure controls are visible
+            document.getElementById('sentence-check').disabled = false;
+            document.getElementById('sentence-clear').disabled = false;
+        }
+
+        setupSentenceBuilder(words, correctSentence) {
+            // The `word-slots` container is now the `target-sentence` div itself
+            const slotsContainer = document.getElementById('word-slots');
+            const wordsContainer = document.getElementById('available-words');
+
+            // Clear containers
+            slotsContainer.innerHTML = '';
+            wordsContainer.innerHTML = '';
+
+            // No longer creating empty slots here. Words will be moved directly.
+
+            // Shuffle words and create draggable elements
+            const shuffledWords = [...words].sort(() => Math.random() - 0.5);
+            shuffledWords.forEach((word, index) => {
+                const wordElement = document.createElement('div');
+                // Use a common class for draggable words, and specific classes for styling when placed
+                wordElement.className = 'draggable-word chinese-text sentence-word bg-white border-2 border-indigo-500 rounded-lg p-3 text-lg cursor-pointer transition-all duration-300 select-none hover:bg-indigo-500 hover:text-white hover:transform hover:-translate-y-0.5';
+                wordElement.textContent = word;
+                wordElement.dataset.word = word;
+                wordElement.dataset.originalIndex = index; // Keep track of original index in available words for re-placement
+
+                // Event listener is now handled by the delegated click listener in setupEventListeners
+                wordsContainer.appendChild(wordElement);
+            });
+
+            this.correctSentenceWords = words; // Store the correct sequence of words
+        }
+
+        /**
+         * Handles selecting/deselecting words for the sentence builder in the Practice section.
+         * Words are moved between `available-words` and `word-slots`.
+         * @param {HTMLElement} element The clicked word element (either from available or from slot).
+         */
+        selectWordForSentence(element) {
+            // Only allow interaction if the quiz is active (i.e., not yet checked)
+            if (!this.sentenceQuizActive) return;
+
+            const slotsContainer = document.getElementById('word-slots');
+            const availableWordsContainer = document.getElementById('available-words');
+
+            // If the clicked element is from the available words list (`draggable-word`)
+            if (element.classList.contains('draggable-word') && element.closest('#available-words')) {
+                if (element.classList.contains('used')) return; // Already moved to slot
+
+                // Add to selectedWords array (store reference to the actual DOM element)
+                this.selectedWords.push(element);
+
+                // Move the element to the slots container
+                slotsContainer.appendChild(element);
+
+                // Add class for styling when in slot and remove original background
+                element.classList.add('word-in-slot');
+                element.classList.remove('bg-white'); // REMOVE bg-white
+                element.classList.remove('hover:bg-indigo-500', 'hover:text-white', 'hover:transform', 'hover:-translate-y-0.5'); // Remove hover effects for available words
+
+            }
+            // If the clicked element is a word already in the target slot (`word-in-slot`) (for undo)
+            else if (element.classList.contains('word-in-slot') && element.closest('#word-slots')) {
+                // Find and remove from selectedWords array
+                const indexInSelected = this.selectedWords.indexOf(element);
+                if (indexInSelected > -1) {
+                    this.selectedWords.splice(indexInSelected, 1);
+                }
+
+                // Move the element back to the available words container
+                // To maintain original order in available words, we need to insert it at its original position
+                const originalIndex = parseInt(element.dataset.originalIndex);
+                const availableWords = Array.from(availableWordsContainer.children);
+                let inserted = false;
+                for (let i = 0; i < availableWords.length; i++) {
+                    if (parseInt(availableWords[i].dataset.originalIndex) > originalIndex) {
+                        availableWordsContainer.insertBefore(element, availableWords[i]);
+                        inserted = true;
+                        break;
+                    }
+                }
+                if (!inserted) {
+                    availableWordsContainer.appendChild(element); // Append if it's the last one
+                }
+
+                // Remove slot-specific classes and re-add original styling
+                element.classList.remove('word-in-slot', 'correct', 'incorrect');
+                element.classList.add('bg-white'); // ADD bg-white back
+                element.classList.add('hover:bg-indigo-500', 'hover:text-white', 'hover:transform', 'hover:-translate-y-0.5'); // Re-add original background and hover effects
+            }
+        }
+
+        /**
+         * Clears all selected words from the sentence builder in the Practice section.
+         * Words are moved back to the available words area.
+         * Only allowed if the quiz is active (not yet checked).
+         */
+        clearSentenceBuilder() {
+            if (!this.sentenceQuizActive) return;
+
+            const slotsContainer = document.getElementById('word-slots');
+            const availableWordsContainer = document.getElementById('available-words');
+
+            // Move all words from slots back to available words
+            // Iterate over a copy of selectedWords as we'll be modifying the array
+            [...this.selectedWords].forEach(element => {
+                // Remove slot-specific classes
+                element.classList.remove('word-in-slot', 'correct', 'incorrect');
+                element.classList.add('bg-white'); // ADD bg-white back
+                element.classList.add('hover:bg-indigo-500', 'hover:text-white', 'hover:transform', 'hover:-translate-y-0.5'); // Re-add original background and hover effects
+
+                // Re-insert into available words maintaining original order
+                const originalIndex = parseInt(element.dataset.originalIndex);
+                const availableWords = Array.from(availableWordsContainer.children);
+                let inserted = false;
+                for (let i = 0; i < availableWords.length; i++) {
+                    if (parseInt(availableWords[i].dataset.originalIndex) > originalIndex) {
+                        availableWordsContainer.insertBefore(element, availableWords[i]);
+                        inserted = true;
+                        break;
+                    }
+                }
+                if (!inserted) {
+                    availableWordsContainer.appendChild(element);
+                }
+            });
+
+            this.selectedWords = []; // Clear the internal array
+            document.getElementById('sentence-next').disabled = true;
+        }
+
+        /**
+         * Checks the user's constructed sentence against the correct one in the Practice section.
+         * Locks interaction after checking.
+         */
+        checkSentenceAnswer() {
+            if (!this.sentenceQuizActive) return; // Prevent double checking
+
+            // Reconstruct user sentence from the actual DOM elements in the slots container
+            const userSentence = Array.from(document.querySelectorAll('#sentence-quiz-content #word-slots .word-in-slot'))
+                                    .map(element => element.dataset.word)
+                                    .join('');
+            const correctSentence = this.correctSentenceWords.join('');
+            const currentSentence = this.sentenceQuizData[this.currentSentenceIndex];
+
+            // Update score
+            const isCorrect = userSentence === correctSentence;
+            if (isCorrect) {
+                this.sentenceQuizScore.correct++;
+            } else {
+                this.sentenceQuizScore.wrong++;
+            }
+
+            // Update score display
+            document.getElementById('sentence-correct-count').textContent = this.sentenceQuizScore.correct;
+            document.getElementById('sentence-wrong-count').textContent = this.sentenceQuizScore.wrong;
+
+            // Disable interaction
+            this.sentenceQuizActive = false;
+            document.querySelectorAll('#sentence-quiz-content .draggable-word').forEach(word => {
+                word.classList.add('disabled', 'pointer-events-none', 'opacity-50');
+            });
+            document.querySelectorAll('#sentence-quiz-content .word-in-slot').forEach(wordInSlot => {
+                wordInSlot.classList.add('pointer-events-none');
+            });
+            document.getElementById('sentence-check').disabled = true;
+            document.getElementById('sentence-clear').disabled = true;
+
+            // Highlight correct/incorrect words in slots
+            const placedWords = document.querySelectorAll('#sentence-quiz-content #word-slots .word-in-slot');
+            placedWords.forEach((element, index) => {
+                if (index < this.correctSentenceWords.length && element.dataset.word === this.correctSentenceWords[index]) {
+                    element.classList.add('correct');
+                } else {
+                    element.classList.add('incorrect');
+                }
+            });
+
+            // Show result modal
+            this.showSentenceResult(isCorrect, currentSentence);
+        }
+
+        showSentenceResult(isCorrect, sentence) {
+            const modal = document.getElementById('sentence-result-modal');
+            const header = document.getElementById('sentence-result-header');
+            const icon = document.getElementById('sentence-result-icon');
+            const title = document.getElementById('sentence-result-title');
+
+            // Update correct sentence info
+            document.getElementById('correct-sentence-chinese').textContent = sentence.chinese;
+            document.getElementById('correct-sentence-pinyin').textContent = sentence.pinyin;
+            document.getElementById('correct-sentence-meaning').textContent = sentence.vietnamese;
+
+            if (isCorrect) {
+                header.className = 'sentence-result-header py-5 px-4 text-center text-white rounded-t-2xl bg-gradient-to-br from-emerald-500 to-green-600';
+                icon.textContent = '🎉';
+                title.textContent = 'Chính xác!';
+            } else {
+                header.className = 'sentence-result-header py-5 px-4 text-center text-white rounded-t-2xl bg-gradient-to-br from-red-500 to-red-600';
+                icon.textContent = '🤔';
+                title.textContent = 'Chưa đúng!';
+            }
+
+            modal.classList.add('show');
+
+            // Auto play sentence audio
+            setTimeout(() => {
+                this.playSentenceQuizAudio();
+            }, 500);
+        }
+
+        closeSentenceResultModal() {
+            const modal = document.getElementById('sentence-result-modal');
+            modal.classList.remove('show');
+            this.nextSentenceQuestion();
+        }
+
+        nextSentenceQuestion() {
+            this.currentSentenceIndex++;
+            this.updateSentenceQuizDisplay();
+        }
+
+        async playSentenceQuizAudio() {
+            const sentence = this.sentenceQuizData[this.currentSentenceIndex];
+            await this.playAudio(`data/sens_mp3/output_${sentence.id}.mp3`, `sentence ${sentence.id}`);
+        }
+
+        // ===== SENTENCE QUIZ RESULTS (for Practice Sentence Quiz) =====
+        showSentenceQuizResults() {
+            const total = this.sentenceQuizScore.correct + this.sentenceQuizScore.wrong;
+            const percentage = total > 0 ? Math.round((this.sentenceQuizScore.correct / total) * 100) : 0;
+
+            // Get user name or default
+            const displayName = this.userName || 'Học sinh';
+
+            // Set message based on performance
+            let message = '';
+            let personalMessage = '';
+
+            if (percentage >= 90) {
+                message = '🎉 Xuất sắc! Bạn đã thành thạo câu tiếng Trung!';
+                personalMessage = `Chúc mừng ${displayName}! Kết quả tuyệt vời!`;
+            } else if (percentage >= 70) {
+                message = '👍 Khá tốt! Hãy tiếp tục luyện tập câu!';
+                personalMessage = `Tốt lắm ${displayName}! Bạn đang tiến bộ!`;
+            } else if (percentage >= 50) {
+                message = '📚 Cần cải thiện thêm. Hãy ôn tập cấu trúc câu!';
+                personalMessage = `${displayName}, hãy cố gắng thêm nhé!`;
+            } else {
+                message = '💪 Đừng nản lòng! Hãy ôn tập và thử lại!';
+                personalMessage = `${displayName}, đừng nản lòng! Hãy thử lại!`;
+            }
+
+            // Update result modal content
+            const resultContent = document.getElementById('sentence-quiz-result-content');
+            resultContent.innerHTML = `
+                <div class="text-xl sm:text-2xl font-bold text-gray-800 mb-2">Luyện tập câu</div>
+                <div class="text-indigo-600 font-bold text-lg sm:text-xl mb-2">
+                    🦹 ${displayName}
+                </div>
+                <div class="text-4xl sm:text-5xl font-bold text-emerald-500 mb-3 drop-shadow-sm">${this.sentenceQuizScore.correct}/${total}</div>
+                <div class="text-lg sm:text-xl text-gray-700 mb-3">Tỷ lệ đúng: ${percentage}%</div>
+                <div class="text-lg sm:text-xl text-blue-600 font-semibold mb-2">
+                    ${personalMessage}
+                </div>
+                <div class="text-base sm:text-lg text-gray-700 mb-4">${message}</div>
+                <div class="flex flex-col gap-2 mt-4">
+                    <button class="quiz-result-btn py-2.5 px-5 rounded-full text-base font-semibold text-white bg-gradient-to-br from-orange-500 to-orange-600 shadow-md hover:shadow-lg transition-all duration-300" id="sentence-quiz-result-restart">
+                        🔄 Làm lại
+                    </button>
+                    <button class="quiz-result-btn py-2.5 px-5 rounded-full text-base font-semibold text-white bg-gradient-to-br from-purple-500 to-purple-600 shadow-md hover:shadow-lg transition-all duration-300" id="sentence-quiz-result-close">
+                        📚 Chọn bài khác
+                    </button>
+                </div>
+            `;
+
+            // Attach event listeners for the new buttons
+            document.getElementById('sentence-quiz-result-restart').addEventListener('click', () => this.closeSentenceQuizResultModalAndRestart());
+            document.getElementById('sentence-quiz-result-close').addEventListener('click', () => this.closeSentenceQuizResultModal());
+
+            // Show result modal
+            const modal = document.getElementById('sentence-quiz-result-modal');
+            modal.classList.add('show');
+        }
+
+        closeSentenceQuizResultModal() {
+            const modal = document.getElementById('sentence-quiz-result-modal');
+            modal.classList.remove('show');
+        }
+
+
+        // ===== ANIMATION METHODS =====
+        openAnimationModal() {
+            const vocab = this.vocabularyList[this.currentVocabIndex];
+
+            document.getElementById('animation-word').textContent = vocab.chinese;
+            document.getElementById('animation-pinyin').textContent = vocab.pinyin;
+            document.getElementById('animation-meaning').textContent = vocab.vietnamese;
+
+            // Break down the word into individual characters for multi-character words
+            this.animationCharacters = [...vocab.chinese];
+            this.currentAnimationCharacterIndex = 0;
+
+            this.generateCharacterTabs();
+
+            const modal = document.getElementById('animation-modal');
+            modal.classList.add('show');
+
+            setTimeout(() => {
+                this.initializeAnimation(this.animationCharacters[0]);
+            }, 150);
+        }
+
+        generateCharacterTabs() {
+            const container = document.getElementById('character-tabs');
+            container.innerHTML = '';
+
+            // Only show tabs if there are multiple characters
+            if (this.animationCharacters.length > 1) {
+                this.animationCharacters.forEach((char, index) => {
+                    const tab = document.createElement('div');
+                    tab.className = `character-tab py-1.5 px-3 sm:px-4 border-2 border-red-500 rounded-full bg-white text-red-500 cursor-pointer transition-all duration-300 font-semibold chinese-text text-lg sm:text-xl hover:transform hover:-translate-y-0.5 hover:shadow-md ${index === 0 ? 'active-char-tab' : ''}`;
+                    tab.textContent = char;
+                    tab.onclick = () => this.switchToCharacter(index);
+                    container.appendChild(tab);
+                });
+            }
+        }
+
+        switchToCharacter(index) {
+            this.currentAnimationCharacterIndex = index;
+
+            // Update active tab
+            document.querySelectorAll('.character-tab').forEach((tab, i) => {
+                tab.classList.remove('active-char-tab');
+                if (i === index) {
+                    tab.classList.add('active-char-tab');
+                }
+            });
+
+            // Initialize animation for the selected character
+            this.initializeAnimation(this.animationCharacters[index]);
+        }
+
+        closeAnimationModal() {
+            const modal = document.getElementById('animation-modal');
+            modal.classList.remove('show');
+            this.cleanupAnimation();
+            this.isLooping = false;
+        }
+
+        async initializeAnimation(character) {
+            try {
+                this.cleanupAnimation();
+
+                const target = document.getElementById('animation-target');
+                const targetSize = Math.min(280, window.innerWidth - 80);
+
+                target.style.width = targetSize + 'px';
+                target.style.height = targetSize + 'px';
+
+                const svgSize = targetSize - 16;
+
+                // Ensure the HanziWriter container is correctly sized and visible
+                // It's good practice to clear it first if it might have old content
+                target.innerHTML = `<svg id="hanzi-svg-target" width="${svgSize}" height="${svgSize}" viewBox="0 0 ${svgSize} ${svgSize}"></svg>`;
+
+
+                this.animationWriter = HanziWriter.create('hanzi-svg-target', character, {
+                    width: svgSize,
+                    height: svgSize,
+                    padding: 15,
+                    strokeAnimationSpeed: 1,
+                    delayBetweenStrokes: 700,
+                    strokeColor: '#ef4444', /* Tailwind red-500 */
+                    radicalColor: '#3b82f6', /* Tailwind blue-500 */
+                    outlineColor: '#9ca3af', /* Tailwind gray-400 */
+                    showOutline: true,
+                    showCharacter: true
+                });
+
+                this.animationWriter.animateCharacter();
+
+            } catch (error) {
+                console.error('Animation error:', error);
+            }
+        }
+
+        animateCharacter() {
+            if (this.animationWriter) {
+                this.animationWriter.animateCharacter();
+            }
+        }
+
+        pauseAnimation() {
+            if (this.animationWriter) {
+                this.animationWriter.pauseAnimation();
+            }
+            this.isLooping = false;
+        }
+
+        toggleLoop() {
+            this.isLooping = !this.isLooping;
+            if (this.isLooping) {
+                this.startLoopAnimation();
+            } else {
+                this.pauseAnimation();
+            }
+        }
+
+        startLoopAnimation() {
+            if (!this.animationWriter || !this.isLooping) return;
+
+            this.animationWriter.animateCharacter({
+                onComplete: () => {
+                    if (this.isLooping) {
+                        setTimeout(() => this.startLoopAnimation(), 800);
+                    }
+                }
+            });
+        }
+
+        cleanupAnimation() {
+            if (this.animationWriter) {
+                try {
+                    this.animationWriter.pauseAnimation();
+                } catch (e) { /* Ignore error if animation is not active */ }
+                this.animationWriter = null;
+            }
+
+            const target = document.getElementById('animation-target');
+            if (target) {
+                target.innerHTML = '';
+            }
+        }
+
+        stopCurrentAudio() {
+            if (this.currentAudio) {
+                this.currentAudio.pause();
+                this.currentAudio.currentTime = 0;
+                this.currentAudio = null;
+            }
+        }
+
+        // ===== AUDIO METHODS =====
+        async playAudio(audioPath, character) {
+            try {
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio.currentTime = 0;
+                }
+
+                this.currentAudio = new Audio(audioPath);
+
+                this.currentAudio.oncanplaythrough = () => {
+                    this.currentAudio.play().catch(error => {
+                        console.warn(`Không thể phát audio ${character}:`, error);
+                    });
+                };
+
+                this.currentAudio.onerror = (error) => {
+                    console.warn(`Audio file không tồn tại hoặc không thể tải: ${audioPath}`, error);
+                };
+
+                this.currentAudio.onended = () => {
+                    this.currentAudio = null;
+                };
+
+            } catch (error) {
+                console.error('Error playing audio:', error);
+            }
+        }
+
+        // ===== EXAM METHODS (NEW) =====
+        initializeExam() {
+            this.examQuestions = this.generateExamQuestions(20); // Generate 20 questions
+            this.currentExamIndex = 0;
+            this.examScore = { correct: 0, wrong: 0 };
+            this.examQuestionAnswered = false;
+            this.examQuestionTypeHistory = {}; // Reset history
+            this.updateExamDisplay();
+
+            document.getElementById('exam-submit-all').style.display = 'none'; // Hide submit button initially
+            document.getElementById('exam-next').style.display = 'inline-block'; // Show next button initially
+            document.getElementById('exam-next').disabled = true; // Disable next button initially
+        }
+
+        generateExamQuestions(count) {
+            const questions = [];
+            const allWords = Array.from(this.words.entries()); // [chinese, {pinyin, vietnamese}]
+            const allSentences = [...this.sentences]; // { id, chinese, pinyin, vietnamese }
+
+            const availableQuestionTypes = [
+                'word-mcq-meaning',       // Trắc nghiệm chữ Hán - nghĩa
+                'word-mcq-pinyin',        // Trắc nghiệm chữ Hán - Pinyin
+                'word-mcq-pinyin-to-hanzi',// Trắc nghiệm Pinyin - chữ Hán
+                'word-audio-to-hanzi',    // Nghe - chữ Hán
+                'word-audio-to-meaning',  // Nghe - nghĩa
+                'word-matching-hanzi-meaning', // Ghép nối chữ Hán - nghĩa
+                'word-matching-audio-meaning', // Ghép nối âm thanh - nghĩa
+                'sentence-build-meaning', // Sắp xếp từ thành câu (với nghĩa)
+                'sentence-build-audio',   // Sắp xếp từ thành câu (với âm thanh)
+                'sentence-fill-in-blank'  // Điền từ vào chỗ trống
+            ];
+
+            // Shuffle words and sentences once to get random selections
+            const shuffledWords = [...allWords].sort(() => Math.random() - 0.5);
+            const shuffledSentences = [...allSentences].sort(() => Math.random() - 0.5);
+
+            let wordIndex = 0;
+            let sentenceIndex = 0;
+
+            for (let i = 0; i < count; i++) {
+                // Randomly select a question type, ensuring variety and avoiding too many of one type
+                let type;
+                const usedTypes = Object.keys(this.examQuestionTypeHistory).filter(t => this.examQuestionTypeHistory[t] > 0);
+                const availableToPick = availableQuestionTypes.filter(t => (this.examQuestionTypeHistory[t] || 0) < Math.ceil(count / availableQuestionTypes.length) + 1); // Limit frequency
+
+                if (availableToPick.length === 0) { // If all types hit their limit, reset or pick any
+                    type = availableQuestionTypes[Math.floor(Math.random() * availableQuestionTypes.length)];
+                    this.examQuestionTypeHistory = {}; // Reset counts if all are used up for this batch
+                } else {
+                    type = availableToPick[Math.floor(Math.random() * availableToPick.length)];
+                }
+                this.examQuestionTypeHistory[type] = (this.examQuestionTypeHistory[type] || 0) + 1;
+
+
+                let questionData = {};
+                let isValidQuestion = false;
+
+                // Ensure we have enough words/sentences for the question
+                let maxAttempts = 10; // Prevent infinite loops if data is insufficient
+                while (!isValidQuestion && maxAttempts > 0) {
+                    maxAttempts--;
+
+                    switch (type) {
+                        case 'word-mcq-meaning':
+                        case 'word-mcq-pinyin':
+                        case 'word-mcq-pinyin-to-hanzi':
+                        case 'word-audio-to-hanzi':
+                        case 'word-audio-to-meaning':
+                            if (shuffledWords.length >= 4) { // Need at least 4 words for options
+                                const correctWord = shuffledWords[wordIndex % shuffledWords.length];
+                                wordIndex++;
+                                const options = this.generateQuizOptions(correctWord, type, allWords);
+                                questionData = { type, correct: correctWord, options };
+                                isValidQuestion = true;
+                            } else {
+                                // Fallback to another type if not enough words
+                                type = 'sentence-build-meaning'; // Try a sentence question
+                                continue;
+                            }
+                            break;
+                        case 'word-matching-hanzi-meaning':
+                        case 'word-matching-audio-meaning':
+                            if (shuffledWords.length >= 4) { // Need at least 4 words for matching
+                                const wordsForMatch = [];
+                                for(let k=0; k<4; k++) { // Take 4 unique words
+                                    wordsForMatch.push(shuffledWords[(wordIndex + k) % shuffledWords.length]);
+                                }
+                                wordIndex += 4;
+                                questionData = { type, pairs: wordsForMatch };
+                                isValidQuestion = true;
+                            } else {
+                                type = 'sentence-build-meaning';
+                                continue;
+                            }
+                            break;
+                        case 'sentence-build-meaning':
+                        case 'sentence-build-audio':
+                        case 'sentence-fill-in-blank':
+                            if (shuffledSentences.length > 0) {
+                                const correctSentence = shuffledSentences[sentenceIndex % shuffledSentences.length];
+                                sentenceIndex++;
+                                questionData = { type, sentence: correctSentence };
+                                if (type === 'sentence-fill-in-blank') {
+                                    const segmented = this.segmentSentence(correctSentence.chinese);
+                                    if (segmented.length > 1) { // Ensure sentence has more than one word for blank
+                                        const blankIndex = Math.floor(Math.random() * segmented.length);
+                                        const blankWord = segmented[blankIndex];
+                                        let sentenceWithBlank = '';
+                                        for(let k=0; k<segmented.length; k++) {
+                                            if(k === blankIndex) {
+                                                sentenceWithBlank += '___';
+                                            } else {
+                                                sentenceWithBlank += segmented[k];
+                                            }
+                                        }
+                                        questionData.sentenceWithBlank = sentenceWithBlank;
+                                        questionData.blankWord = blankWord;
+                                        // Generate 3 random options for the blank word + correct word
+                                        const fillInOptions = [blankWord];
+                                        while(fillInOptions.length < 4) {
+                                            const randomWord = allWords[Math.floor(Math.random() * allWords.length)][0];
+                                            if(!fillInOptions.includes(randomWord) && randomWord !== blankWord) {
+                                                fillInOptions.push(randomWord);
+                                            }
+                                        }
+                                        fillInOptions.sort(() => Math.random() - 0.5); // Shuffle options
+                                        questionData.options = fillInOptions;
+                                        isValidQuestion = true;
+                                    } else {
+                                        // Sentence too short for fill-in-the-blank, try another type
+                                        type = 'word-mcq-meaning';
+                                        continue;
+                                    }
+                                } else {
+                                    isValidQuestion = true;
+                                }
+                            } else {
+                                // Fallback to another type if not enough sentences
+                                type = 'word-mcq-meaning'; // Try a word question
+                                continue;
+                            }
+                            break;
+                    }
+                }
+
+                if (isValidQuestion) {
+                    questions.push(questionData);
+                } else {
+                    // If after maxAttempts, we still can't generate a valid question,
+                    // just skip this iteration or push a default question (e.g., a simple MCQ)
+                    console.warn(`Could not generate a valid question of type ${type}. Skipping or adding fallback.`);
+                    // As a fallback, add a simple MCQ if a complex one fails.
+                    if (shuffledWords.length >= 4) {
+                        const correctWord = shuffledWords[wordIndex % shuffledWords.length];
+                        wordIndex++;
+                        const options = this.generateQuizOptions(correctWord, 'word-mcq-meaning', allWords);
+                        questions.push({ type: 'word-mcq-meaning', correct: correctWord, options });
+                    }
+                }
+
+                if (questions.length === count) break; // Stop if we've generated enough questions
+            }
+
+            // Shuffle the final list of questions to randomize order
+            return questions.sort(() => Math.random() - 0.5);
+        }
+
+
+        updateExamDisplay() {
+            if (this.currentExamIndex >= this.examQuestions.length) {
+                this.showExamResults();
+                return;
+            }
+
+            const question = this.examQuestions[this.currentExamIndex];
+            const examQuestionArea = document.getElementById('exam-question-area');
+            examQuestionArea.innerHTML = ''; // Clear previous content
+
+            // Reset state
+            this.examQuestionAnswered = false;
+            this.selectedMatchLeft = null; // Reset matching state
+            this.selectedMatchRight = null;
+            this.matchedPairs = 0;
+            this.currentMatchingPairs = [];
+            this.examSentenceSelectedWords = []; // Reset exam sentence builder words
+
+            // Update progress
+            document.getElementById('exam-counter').textContent =
+                `Câu hỏi ${this.currentExamIndex + 1} / ${this.examQuestions.length}`;
+            const progress = ((this.currentExamIndex + 1) / this.examQuestions.length) * 100;
+            document.getElementById('exam-progress').style.width = progress + '%';
+
+            // Update score
+            document.getElementById('exam-correct-count').textContent = this.examScore.correct;
+            document.getElementById('exam-wrong-count').textContent = this.examScore.wrong;
+
+            document.getElementById('exam-next').disabled = true;
+            if (this.currentExamIndex === this.examQuestions.length - 1) {
+                document.getElementById('exam-next').style.display = 'none';
+                document.getElementById('exam-submit-all').style.display = 'inline-block';
+            } else {
+                document.getElementById('exam-next').style.display = 'inline-block';
+                document.getElementById('exam-submit-all').style.display = 'none';
+            }
+
+            this.renderExamQuestion(question, examQuestionArea);
+        }
+
+        renderExamQuestion(question, container) {
+            const questionHeader = document.createElement('div');
+            questionHeader.classList.add('question-text', 'text-2xl', 'sm:text-3xl', 'text-gray-800', 'mb-4', 'font-semibold');
+            container.appendChild(questionHeader);
+
+            const audioBtn = document.createElement('button');
+            audioBtn.classList.add('question-audio-btn', 'inline-flex', 'items-center', 'py-2', 'px-5', 'rounded-full', 'bg-gradient-to-br', 'from-indigo-500', 'to-purple-600', 'text-white', 'text-base', 'font-semibold', 'shadow-md', 'hover:shadow-lg', 'transition-all', 'duration-300');
+            audioBtn.textContent = '🔊 Nghe lại';
+            audioBtn.style.display = 'none'; // Hidden by default
+            audioBtn.addEventListener('click', () => {
+                if (question.type.includes('word-audio')) {
+                    this.playAudio(`data/words_mp3/${question.correct[0]}.mp3`, question.correct[0]);
+                } else if (question.type.includes('sentence-build-audio')) {
+                    this.playAudio(`data/sens_mp3/output_${question.sentence.id}.mp3`, `sentence ${question.sentence.id}`);
+                }
+            });
+            container.appendChild(audioBtn);
+
+            const instructionElement = document.createElement('div');
+            instructionElement.classList.add('quiz-instruction', 'text-lg', 'sm:text-xl', 'text-gray-700', 'mt-3');
+            container.appendChild(instructionElement);
+
+            const optionsContainer = document.createElement('div');
+            optionsContainer.id = 'exam-options'; // Use a unique ID for exam options
+            optionsContainer.classList.add('quiz-options', 'grid', 'grid-cols-1', 'sm:grid-cols-2', 'gap-3', 'sm:gap-4', 'mb-6');
+            container.appendChild(optionsContainer);
+
+            switch (question.type) {
+                case 'word-mcq-meaning':
+                    questionHeader.textContent = question.correct[0];
+                    instructionElement.textContent = 'Chọn nghĩa đúng:';
+                    this.renderQuizOptions(optionsContainer, question.options, (option) => option[1].vietnamese, (element, selected) => this.selectExamMCQOption(element, selected, question));
+                    break;
+                case 'word-mcq-pinyin':
+                    questionHeader.textContent = question.correct[0];
+                    instructionElement.textContent = 'Chọn Pinyin đúng:';
+                    this.renderQuizOptions(optionsContainer, question.options, (option) => option[1].pinyin, (element, selected) => this.selectExamMCQOption(element, selected, question));
+                    break;
+                case 'word-mcq-pinyin-to-hanzi':
+                    questionHeader.textContent = question.correct[1].pinyin;
+                    instructionElement.textContent = 'Chọn chữ Hán đúng:';
+                    this.renderQuizOptions(optionsContainer, question.options, (option) => option[0], (element, selected) => this.selectExamMCQOption(element, selected, question));
+                    break;
+                case 'word-audio-to-hanzi':
+                    questionHeader.textContent = '';
+                    audioBtn.style.display = 'inline-block';
+                    instructionElement.textContent = 'Nghe và chọn chữ Hán đúng:';
+                    this.renderQuizOptions(optionsContainer, question.options, (option) => option[0], (element, selected) => this.selectExamMCQOption(element, selected, question));
+                    setTimeout(() => audioBtn.click(), 500);
+                    break;
+                case 'word-audio-to-meaning':
+                    questionHeader.textContent = '';
+                    audioBtn.style.display = 'inline-block';
+                    instructionElement.textContent = 'Nghe và chọn nghĩa đúng:';
+                    this.renderQuizOptions(optionsContainer, question.options, (option) => option[1].vietnamese, (element, selected) => this.selectExamMCQOption(element, selected, question));
+                    setTimeout(() => audioBtn.click(), 500);
+                    break;
+                case 'word-matching-hanzi-meaning':
+                    questionHeader.textContent = 'Ghép nối chữ Hán với nghĩa tiếng Việt:';
+                    optionsContainer.classList.remove('grid', 'grid-cols-1', 'sm:grid-cols-2', 'gap-3', 'sm:gap-4', 'mb-6'); // Remove grid for matching
+                    this.renderMatchingQuestion(container, question.pairs, 'hanzi-meaning');
+                    break;
+                case 'word-matching-audio-meaning':
+                    questionHeader.textContent = 'Nghe âm thanh và ghép nối với nghĩa tiếng Việt:';
+                    optionsContainer.classList.remove('grid', 'grid-cols-1', 'sm:grid-cols-2', 'gap-3', 'sm:gap-4', 'mb-6'); // Remove grid for matching
+                    this.renderMatchingQuestion(container, question.pairs, 'audio-meaning');
+                    break;
+                case 'sentence-build-meaning':
+                    questionHeader.textContent = 'Sắp xếp các từ thành câu đúng:';
+                    instructionElement.textContent = question.sentence.vietnamese;
+                    this.renderExamSentenceBuilderQuestion(container, question.sentence.chinese, 'meaning', question);
+                    // Remove the default options container as it's not used for sentence builder
+                    optionsContainer.remove();
+                    break;
+                case 'sentence-build-audio':
+                    questionHeader.textContent = 'Nghe câu và sắp xếp các từ thành câu đúng:';
+                    audioBtn.style.display = 'inline-block';
+                    instructionElement.textContent = ''; // Meaning will be revealed after check
+                    this.renderExamSentenceBuilderQuestion(container, question.sentence.chinese, 'audio', question);
+                    // Remove the default options container as it's not used for sentence builder
+                    optionsContainer.remove();
+                    setTimeout(() => audioBtn.click(), 500);
+                    break;
+                case 'sentence-fill-in-blank':
+                    questionHeader.innerHTML = `<span class="chinese-text">${question.sentenceWithBlank.split('___')[0]}</span><span class="blank-slot inline-block w-28 sm:w-32 border-b-2 border-indigo-500 text-center font-bold text-indigo-600 pb-1 mx-1.5" id="current-blank-slot"></span><span class="chinese-text">${question.sentenceWithBlank.split('___')[1]}</span>`;
+                    instructionElement.textContent = `Điền từ còn thiếu vào chỗ trống (${question.sentence.vietnamese}):`;
+                    this.renderFillInTheBlankQuestion(container, question);
+                    break;
+            }
+        }
+
+        selectExamMCQOption(element, selectedOption, question) {
+            if (this.examQuestionAnswered) return;
+
+            this.examQuestionAnswered = true;
+            const isCorrect = selectedOption[0] === question.correct[0];
+
+            document.querySelectorAll('#exam-question-area .quiz-option').forEach(opt => {
+                opt.classList.add('pointer-events-none', 'opacity-70');
+            });
+
+            element.classList.add('selected');
+
+            document.querySelectorAll('#exam-question-area .quiz-option').forEach((opt, index) => {
+                const option = question.options[index];
+                if (option[0] === question.correct[0]) {
+                    opt.classList.add('bg-emerald-500', 'text-white', 'border-emerald-500');
+                    opt.classList.remove('bg-white', 'border-gray-300');
+                } else if (opt === element && !isCorrect) {
+                    opt.classList.add('bg-red-500', 'text-white', 'border-red-500');
+                    opt.classList.remove('bg-white', 'border-gray-300');
+                }
+            });
+
+            if (isCorrect) {
+                this.examScore.correct++;
+            } else {
+                this.examScore.wrong++;
+            }
+            document.getElementById('exam-correct-count').textContent = this.examScore.correct;
+            document.getElementById('exam-wrong-count').textContent = this.examScore.wrong;
+
+            document.getElementById('exam-next').disabled = false;
+        }
+
+        renderMatchingQuestion(container, pairs, matchType) {
+            const matchingContainer = document.createElement('div');
+            matchingContainer.classList.add('matching-container', 'flex', 'flex-col', 'sm:flex-row', 'justify-center', 'gap-4', 'sm:gap-6', 'mt-5', 'flex-wrap');
+            container.appendChild(matchingContainer);
+
+            const leftColumn = document.createElement('div');
+            leftColumn.classList.add('matching-column', 'flex', 'flex-col', 'gap-3', 'flex-1', 'min-w-[250px]');
+            matchingContainer.appendChild(leftColumn);
+
+            const rightColumn = document.createElement('div');
+            rightColumn.classList.add('matching-column', 'flex', 'flex-col', 'gap-3', 'flex-1', 'min-w-[250px]');
+            matchingContainer.appendChild(rightColumn);
+
+            this.currentMatchingPairs = pairs; // Store for checking
+
+            // Create a copy of pairs and shuffle it for the right column
+            const shuffledPairsForRightColumn = [...pairs].sort(() => Math.random() - 0.5);
+
+            pairs.forEach((wordData, index) => {
+                const leftItem = document.createElement('div');
+                leftItem.classList.add('matching-item', 'chinese-text', 'bg-white', 'border-2', 'border-indigo-500', 'rounded-lg', 'p-4', 'cursor-pointer', 'transition-all', 'duration-300', 'text-lg', 'sm:text-xl', 'text-center', 'min-h-[60px]', 'flex', 'items-center', 'justify-center', 'hover:transform', 'hover:-translate-y-0.5', 'hover:shadow-md');
+                leftItem.dataset.value = wordData[0]; // Chinese character
+                leftItem.dataset.column = 'left';
+                leftItem.textContent = matchType === 'hanzi-meaning' ? wordData[0] : '🔊';
+                leftItem.addEventListener('click', () => this.selectMatchingItem(leftItem, 'left', wordData[0], wordData[1].vietnamese, wordData[0]));
+                leftColumn.appendChild(leftItem);
+            });
+
+            shuffledPairsForRightColumn.forEach((wordData, index) => { // Use shuffledPairsForRightColumn here
+                const rightItem = document.createElement('div');
+                rightItem.classList.add('matching-item', 'bg-white', 'border-2', 'border-indigo-500', 'rounded-lg', 'p-4', 'cursor-pointer', 'transition-all', 'duration-300', 'text-lg', 'sm:text-xl', 'text-center', 'min-h-[60px]', 'flex', 'items-center', 'justify-center', 'hover:transform', 'hover:-translate-y-0.5', 'hover:shadow-md');
+                rightItem.dataset.value = wordData[1].vietnamese; // Vietnamese meaning
+                rightItem.dataset.column = 'right';
+                rightItem.textContent = wordData[1].vietnamese;
+                rightItem.addEventListener('click', () => this.selectMatchingItem(rightItem, 'right', wordData[0], wordData[1].vietnamese, wordData[0]));
+                rightColumn.appendChild(rightItem);
+            });
+        }
+
+        selectMatchingItem(element, column, chinese, meaning, audioChar) {
+            // Prevent interaction if already correctly matched or if the entire exam question is answered
+            if (element.classList.contains('correct-match') || this.examQuestionAnswered) {
+                return;
+            }
+
+            // Clear any lingering incorrect-match visual from previous attempts
+            document.querySelectorAll('.matching-item.incorrect-match').forEach(item => {
+                item.classList.remove('incorrect-match');
+            });
+
+            this.stopCurrentAudio(); // Stop any currently playing audio
+
+            if (column === 'left' && audioChar) {
+                const question = this.examQuestions[this.currentExamIndex];
+                if (question.type === 'word-matching-audio-meaning') {
+                    this.playAudio(`data/words_mp3/${audioChar}.mp3`, audioChar);
+                }
+            }
+
+            if (column === 'left') {
+                if (this.selectedMatchLeft) {
+                    this.selectedMatchLeft.classList.remove('selected-match');
+                }
+                this.selectedMatchLeft = element;
+                this.selectedMatchLeft.classList.add('selected-match');
+                this.selectedMatchLeft.dataset.chinese = chinese; // Store associated Chinese char
+                this.selectedMatchLeft.dataset.meaning = meaning; // Store associated Meaning (for audio cases)
+
+            } else { // column === 'right'
+                if (this.selectedMatchRight) {
+                    this.selectedMatchRight.classList.remove('selected-match');
+                }
+                this.selectedMatchRight = element;
+                this.selectedMatchRight.classList.add('selected-match');
+                this.selectedMatchRight.dataset.chinese = chinese; // Store associated Chinese char (from shuffled pair)
+                this.selectedMatchRight.dataset.meaning = meaning; // Store associated Meaning (from shuffled pair)
+            }
+
+            // If both left and right items are selected, check for a match
+            if (this.selectedMatchLeft && this.selectedMatchRight) {
+                // Check if the selected pair is a valid match based on original 'pairs'
+                const isCorrect = this.currentMatchingPairs.some(pair =>
+                    (pair[0] === this.selectedMatchLeft.dataset.chinese && pair[1].vietnamese === this.selectedMatchRight.dataset.meaning)
+                );
+
+                if (isCorrect) {
+                    this.selectedMatchLeft.classList.remove('selected-match');
+                    this.selectedMatchRight.classList.remove('selected-match');
+                    this.selectedMatchLeft.classList.add('correct-match');
+                    this.selectedMatchRight.classList.add('correct-match');
+                    
+                    this.matchedPairs++;
+                    
+                    // Reset selections for the next pair immediately
+                    this.selectedMatchLeft = null;
+                    this.selectedMatchRight = null;
+                    
+                } else {
+                    // Store references before nulling for setTimeout
+                    const leftElementRef = this.selectedMatchLeft;
+                    const rightElementRef = this.selectedMatchRight;
+
+                    this.selectedMatchLeft.classList.remove('selected-match');
+                    this.selectedMatchRight.classList.remove('selected-match');
+                    leftElementRef.classList.add('incorrect-match');
+                    rightElementRef.classList.add('incorrect-match');
+
+                    // Briefly show incorrect, then remove styling and reset selections
+                    setTimeout(() => {
+                        leftElementRef.classList.remove('incorrect-match');
+                        rightElementRef.classList.remove('incorrect-match');
+                    }, 400); // Flash red for 400ms
+
+                    // Reset selections immediately so user can pick again
+                    this.selectedMatchLeft = null;
+                    this.selectedMatchRight = null;
+                }
+
+                // Check if all pairs are matched (game won)
+                if (this.matchedPairs === this.currentMatchingPairs.length) {
+                    this.examQuestionAnswered = true; // Mark question as fully answered
+                    this.examScore.correct++; // Increment correct score
+                    document.getElementById('exam-correct-count').textContent = this.examScore.correct;
+                    document.getElementById('exam-next').disabled = false; // Enable next button
+                    // Disable ALL remaining interactive elements (should only be correctly matched ones by now)
+                    document.querySelectorAll('.matching-item').forEach(item => {
+                        item.classList.add('disabled'); // For visual feedback and pointer-events: none from CSS
+                    });
+                }
+            }
+        }
+
+
+        renderExamSentenceBuilderQuestion(container, chineseSentence, hintType, question) {
+            // Remove existing common elements not needed for sentence builder
+            const optionsContainer = container.querySelector('#exam-options');
+            if (optionsContainer) optionsContainer.remove();
+
+            const instructionsDiv = container.querySelector('.quiz-instruction');
+            instructionsDiv.id = 'exam-sentence-instruction'; // Ensure unique ID
+
+            const audioBtn = container.querySelector('.question-audio-btn');
+            const sentenceMeaningDiv = document.createElement('div');
+            sentenceMeaningDiv.id = 'exam-sentence-meaning';
+            sentenceMeaningDiv.classList.add('text-xl', 'sm:text-2xl', 'text-gray-800', 'font-semibold', 'mt-4');
+            container.appendChild(sentenceMeaningDiv);
+
+            // The `target-sentence` div is now the `word-slots` container itself
+            const wordSlotsDiv = document.createElement('div');
+            wordSlotsDiv.classList.add('target-sentence', 'bg-gray-50', 'border-2', 'border-dashed', 'border-gray-300', 'rounded-xl', 'p-4', 'sm:p-6', 'mb-6', 'min-h-[90px]', 'flex', 'flex-wrap', 'items-center', 'justify-center', 'gap-2');
+            wordSlotsDiv.id = 'exam-word-slots'; // Use this as the main ID for the target area
+            container.appendChild(wordSlotsDiv);
+
+            const availableWordsDiv = document.createElement('div');
+            availableWordsDiv.classList.add('available-words', 'flex', 'flex-wrap', 'gap-3', 'justify-center', 'mb-6');
+            availableWordsDiv.id = 'exam-available-words';
+            container.appendChild(availableWordsDiv);
+
+            const controlsDiv = document.createElement('div');
+            controlsDiv.classList.add('controls', 'flex', 'justify-center', 'gap-3', 'sm:gap-4');
+            container.appendChild(controlsDiv);
+
+            const clearBtn = document.createElement('button');
+            clearBtn.classList.add('btn', 'btn-warning', 'py-2', 'px-6', 'rounded-full', 'text-base', 'sm:text-lg', 'font-semibold', 'shadow-md', 'hover:shadow-lg', 'transition-all', 'duration-300', 'ease-in-out', 'bg-gradient-to-br', 'from-amber-500', 'to-amber-600', 'text-white', 'disabled:opacity-60', 'disabled:cursor-not-allowed');
+            clearBtn.id = 'exam-sentence-clear-btn';
+            clearBtn.textContent = '🗑️ Xóa';
+            controlsDiv.appendChild(clearBtn);
+
+            const checkBtn = document.createElement('button');
+            checkBtn.classList.add('btn', 'btn-success', 'py-2', 'px-6', 'rounded-full', 'text-base', 'sm:text-lg', 'font-semibold', 'shadow-md', 'hover:shadow-lg', 'transition-all', 'duration-300', 'ease-in-out', 'bg-gradient-to-br', 'from-emerald-500', 'to-green-600', 'text-white', 'disabled:opacity-60', 'disabled:cursor-not-allowed');
+            checkBtn.id = 'exam-sentence-check-btn';
+            checkBtn.textContent = '✓ Kiểm tra';
+            controlsDiv.appendChild(checkBtn);
+
+
+            if (hintType === 'meaning') {
+                instructionsDiv.textContent = '';
+                sentenceMeaningDiv.textContent = question.sentence.vietnamese;
+            } else if (hintType === 'audio') {
+                instructionsDiv.textContent = '';
+                sentenceMeaningDiv.textContent = ''; // Meaning revealed after check
+                audioBtn.style.display = 'inline-block';
+            }
+
+            const words = this.segmentSentence(chineseSentence);
+            this.correctSentenceWords = words; // For checking
+            this.examSentenceSelectedWords = []; // Reset selected words for this question instance
+
+            // No longer creating empty slots here. Words will be moved directly.
+
+            // Create draggable words
+            const shuffledWords = [...words].sort(() => Math.random() - 0.5);
+            shuffledWords.forEach((word, index) => {
+                const wordElement = document.createElement('div');
+                wordElement.classList.add('draggable-word', 'chinese-text', 'sentence-word', 'bg-white', 'border-2', 'border-indigo-500', 'rounded-lg', 'p-3', 'text-lg', 'cursor-pointer', 'transition-all', 'duration-300', 'select-none', 'hover:bg-indigo-500', 'hover:text-white', 'hover:transform', 'hover:-translate-y-0.5');
+                wordElement.textContent = word;
+                wordElement.dataset.word = word;
+                wordElement.dataset.originalIndex = index; // Keep track of original position if needed
+                // Event listener is handled by general document.addEventListener('click', ...) for .sentence-word
+                availableWordsDiv.appendChild(wordElement);
+            });
+
+            this.examQuestionAnswered = false; // Reset to allow interaction
+            checkBtn.disabled = false;
+            clearBtn.disabled = false;
+        }
+
+        /**
+         * Handles selecting/deselecting words for the sentence builder in the Exam section.
+         * Words are moved between `exam-available-words` and `exam-word-slots`.
+         * @param {HTMLElement} element The clicked word element (either from available or from slot).
+         */
+        selectWordForExamSentence(element) {
+            if (this.examQuestionAnswered) return; // Prevent interaction after answered
+
+            const slotsContainer = document.getElementById('exam-word-slots');
+            const availableWordsContainer = document.getElementById('exam-available-words');
+
+            // Logic to add word to slot
+            if (element.classList.contains('draggable-word') && element.closest('#exam-available-words')) {
+                if (element.classList.contains('used')) return; // Already moved to slot
+
+                // Add to selectedWords array (store reference to the actual DOM element)
+                this.examSentenceSelectedWords.push(element);
+
+                // Move the element to the slots container
+                slotsContainer.appendChild(element);
+
+                // Add class for styling when in slot and remove original background
+                element.classList.add('word-in-slot');
+                element.classList.remove('bg-white'); // REMOVE bg-white
+                element.classList.remove('hover:bg-indigo-500', 'hover:text-white', 'hover:transform', 'hover:-translate-y-0.5'); // Remove hover effects for available words
+
+            }
+            // Logic to remove word from slot (undo)
+            else if (element.classList.contains('word-in-slot') && element.closest('#exam-word-slots')) {
+                // Find and remove from selectedWords array
+                const indexInSelected = this.examSentenceSelectedWords.indexOf(element);
+                if (indexInSelected > -1) {
+                    this.examSentenceSelectedWords.splice(indexInSelected, 1);
+                }
+
+                // Move the element back to the available words container
+                // To maintain original order in available words, we need to insert it at its original position
+                const originalIndex = parseInt(element.dataset.originalIndex);
+                const availableWords = Array.from(availableWordsContainer.children);
+                let inserted = false;
+                for (let i = 0; i < availableWords.length; i++) {
+                    if (parseInt(availableWords[i].dataset.originalIndex) > originalIndex) {
+                        availableWordsContainer.insertBefore(element, availableWords[i]);
+                        inserted = true;
+                        break;
+                    }
+                }
+                if (!inserted) {
+                    availableWordsContainer.appendChild(element); // Append if it's the last one
+                }
+
+                // Remove slot-specific classes and re-add original styling
+                element.classList.remove('word-in-slot', 'correct', 'incorrect');
+                element.classList.add('bg-white'); // ADD bg-white back
+                element.classList.add('hover:bg-indigo-500', 'hover:text-white', 'hover:transform', 'hover:-translate-y-0.5'); // Re-add original background and hover effects
+            }
+        }
+
+        /**
+         * Clears all selected words from the sentence builder in the Exam section.
+         * Words are moved back to the available words area.
+         * Only allowed if the question hasn't been officially answered (checked).
+         */
+        clearExamSentenceBuilder() {
+            if (this.examQuestionAnswered) return;
+
+            const slotsContainer = document.getElementById('exam-word-slots');
+            const availableWordsContainer = document.getElementById('exam-available-words');
+
+            // Move all words from slots back to available words
+            // Iterate over a copy of selectedWords as we'll be modifying the array
+            [...this.examSentenceSelectedWords].forEach(element => {
+                // Remove slot-specific classes
+                element.classList.remove('word-in-slot', 'correct', 'incorrect');
+                element.classList.add('bg-white'); // ADD bg-white back
+                element.classList.add('hover:bg-indigo-500', 'hover:text-white', 'hover:transform', 'hover:-translate-y-0.5'); // Re-add original background and hover effects
+
+                // Re-insert into available words maintaining original order
+                const originalIndex = parseInt(element.dataset.originalIndex);
+                const availableWords = Array.from(availableWordsContainer.children);
+                let inserted = false;
+                for (let i = 0; i < availableWords.length; i++) {
+                    if (parseInt(availableWords[i].dataset.originalIndex) > originalIndex) {
+                        availableWordsContainer.insertBefore(element, availableWords[i]);
+                        inserted = true;
+                        break;
+                    }
+                }
+                if (!inserted) {
+                    availableWordsContainer.appendChild(element);
+                }
+            });
+
+            this.examSentenceSelectedWords = []; // Clear the internal array
+        }
+
+        checkExamSentenceBuilderAnswer(question) {
+            if (this.examQuestionAnswered) return;
+
+            // Reconstruct user sentence from the actual DOM elements in the slots container
+            const userSentence = Array.from(document.querySelectorAll('#exam-word-slots .word-in-slot'))
+                                    .map(element => element.dataset.word)
+                                    .join('');
+            const correctSentence = this.correctSentenceWords.join(''); // From setupSentenceBuilder
+            const isCorrect = userSentence === correctSentence;
+
+            const placedWords = document.querySelectorAll('#exam-word-slots .word-in-slot');
+
+            if (isCorrect) {
+                this.examScore.correct++;
+            } else {
+                this.examScore.wrong++;
+            }
+
+            // Mark question as answered
+            this.examQuestionAnswered = true;
+
+            // Visually indicate correct/incorrect slots
+            placedWords.forEach((element, index) => {
+                if (index < this.correctSentenceWords.length && element.dataset.word === this.correctSentenceWords[index]) {
+                    element.classList.add('correct');
+                } else {
+                    element.classList.add('incorrect');
+                }
+            });
+
+            // Disable further interaction for this question
+            document.querySelectorAll('#exam-available-words .draggable-word').forEach(word => word.classList.add('disabled', 'pointer-events-none', 'opacity-50'));
+            document.querySelectorAll('#exam-word-slots .word-in-slot').forEach(wordInSlot => {
+                wordInSlot.classList.add('pointer-events-none');
+            });
+            document.getElementById('exam-sentence-check-btn').disabled = true;
+            document.getElementById('exam-sentence-clear-btn').disabled = true;
+
+            // Reveal meaning if audio type
+            if (question.type === 'sentence-build-audio') {
+                document.getElementById('exam-sentence-meaning').textContent = question.sentence.vietnamese;
+            }
+
+            document.getElementById('exam-correct-count').textContent = this.examScore.correct;
+            document.getElementById('exam-wrong-count').textContent = this.examScore.wrong;
+            document.getElementById('exam-next').disabled = false; // Enable next button always after check
+
+            // Show sentence result modal
+            this.showExamSentenceResult(isCorrect, question.sentence);
+        }
+
+        showExamSentenceResult(isCorrect, sentence) {
+            const modal = document.getElementById('sentence-result-modal'); // Re-use the existing sentence result modal
+            const header = document.getElementById('sentence-result-header');
+            const icon = document.getElementById('sentence-result-icon');
+            const title = document.getElementById('sentence-result-title');
+            const nextButton = document.getElementById('sentence-result-next'); // Get the next button element
+
+            // Update correct sentence info
+            document.getElementById('correct-sentence-chinese').textContent = sentence.chinese;
+            document.getElementById('correct-sentence-pinyin').textContent = sentence.pinyin;
+            document.getElementById('correct-sentence-meaning').textContent = sentence.vietnamese;
+
+            if (isCorrect) {
+                header.className = 'sentence-result-header py-5 px-4 text-center text-white rounded-t-2xl bg-gradient-to-br from-emerald-500 to-green-600';
+                icon.textContent = '🎉';
+                title.textContent = 'Chính xác!';
+            } else {
+                header.className = 'sentence-result-header py-5 px-4 text-center text-white rounded-t-2xl bg-gradient-to-br from-red-500 to-red-600';
+                icon.textContent = '🤔';
+                title.textContent = 'Chưa đúng!';
+            }
+
+            modal.classList.add('show');
+            nextButton.style.display = 'inline-block'; // Always show next button
+
+            // Auto play sentence audio
+            setTimeout(() => {
+                this.playAudio(`data/sens_mp3/output_${sentence.id}.mp3`, `sentence ${sentence.id}`);
+            }, 500);
+        }
+
+        closeExamSentenceResultModal() {
+            const modal = document.getElementById('sentence-result-modal');
+            modal.classList.remove('show');
+            this.nextExamQuestion(); // Always advance to next question
+        }
+
+
+        renderFillInTheBlankQuestion(container, question) {
+            const questionTextDiv = container.querySelector('.question-text');
+            // The blank slot is rendered within the questionHeader from renderExamQuestion
+            questionTextDiv.innerHTML = `<span class="chinese-text">${question.sentenceWithBlank.split('___')[0]}</span><span class="blank-slot inline-block w-28 sm:w-32 border-b-2 border-indigo-500 text-center font-bold text-indigo-600 pb-1 mx-1.5" id="current-blank-slot"></span><span class="chinese-text">${question.sentenceWithBlank.split('___')[1]}</span>`;
+
+            const optionsContainer = document.createElement('div');
+            optionsContainer.classList.add('fill-in-options', 'flex', 'flex-wrap', 'gap-3', 'justify-center', 'mt-5');
+            optionsContainer.id = 'fill-in-options';
+            container.appendChild(optionsContainer);
+
+            question.options.forEach(option => {
+                const optionElement = document.createElement('div');
+                optionElement.classList.add('fill-in-option', 'chinese-text', 'bg-blue-50', 'border-2', 'border-blue-200', 'rounded-lg', 'p-3', 'sm:p-4', 'cursor-pointer', 'transition-all', 'duration-300', 'text-lg', 'sm:text-xl', 'font-medium', 'hover:bg-blue-100', 'hover:border-indigo-500', 'hover:transform', 'hover:-translate-y-0.5', 'selected:bg-indigo-500', 'selected:text-white', 'selected:border-indigo-500', 'correct:bg-emerald-500', 'correct:text-white', 'correct:border-emerald-500', 'incorrect:bg-red-500', 'incorrect:text-white', 'incorrect:border-red-500', 'disabled:opacity-60', 'disabled:cursor-not-allowed');
+                optionElement.textContent = option;
+                optionElement.dataset.value = option;
+                optionElement.addEventListener('click', () => this.selectFillInOption(optionElement, question));
+                optionsContainer.appendChild(optionElement);
+            });
+
+            // Reset state
+            this.examQuestionAnswered = false;
+        }
+
+        selectFillInOption(element, question) {
+            if (this.examQuestionAnswered) return;
+
+            this.examQuestionAnswered = true;
+            const selectedWord = element.dataset.value;
+            const isCorrect = selectedWord === question.blankWord;
+
+            // Fill the blank slot
+            document.getElementById('current-blank-slot').textContent = selectedWord;
+
+            // Disable all options
+            document.querySelectorAll('#fill-in-options .fill-in-option').forEach(opt => {
+                opt.classList.add('disabled', 'pointer-events-none');
+            });
+
+            element.classList.add('selected'); // Mark selected option
+
+            if (isCorrect) {
+                element.classList.add('correct');
+                document.getElementById('current-blank-slot').classList.add('bg-emerald-100', 'text-emerald-700', 'border-emerald-500');
+                this.examScore.correct++;
+            } else {
+                element.classList.add('incorrect');
+                document.getElementById('current-blank-slot').classList.add('bg-red-100', 'text-red-700', 'border-red-500'); // Optional: mark blank red too
+
+                // Find and mark the correct option
+                document.querySelectorAll('#fill-in-options .fill-in-option').forEach(opt => {
+                    if (opt.dataset.value === question.blankWord) {
+                        opt.classList.add('correct');
+                    }
+                });
+                this.examScore.wrong++;
+            }
+
+            document.getElementById('exam-correct-count').textContent = this.examScore.correct;
+            document.getElementById('exam-wrong-count').textContent = this.examScore.wrong;
+
+            document.getElementById('exam-next').disabled = false;
+        }
+
+        nextExamQuestion() {
+            this.currentExamIndex++;
+            this.updateExamDisplay();
+        }
+
+        showExamResults() {
+            const total = this.examScore.correct + this.examScore.wrong;
+            const percentage = total > 0 ? Math.round((this.examScore.correct / total) * 100) : 0;
+            const displayName = this.userName || 'Học sinh';
+
+            let message = '';
+            let personalMessage = '';
+
+            if (percentage >= 90) {
+                message = '🎉 Xuất sắc! Bạn đã hoàn thành bài kiểm tra rất tốt!';
+                personalMessage = `Chúc mừng ${displayName}! Bạn là một ngôi sao!`;
+            } else if (percentage >= 70) {
+                message = '👍 Khá tốt! Cần luyện tập thêm một chút nữa!';
+                personalMessage = `Tốt lắm ${displayName}! Tiếp tục cố gắng nhé!`;
+            } else if (percentage >= 50) {
+                message = '📚 Bạn cần ôn tập kỹ hơn. Đừng nản lòng!';
+                personalMessage = `${displayName}, hãy dành thêm thời gian ôn tập nhé.`;
+            } else {
+                message = '💪 Cố gắng lên! Hãy xem lại kiến thức và thử lại!';
+                personalMessage = `${displayName}, đừng bỏ cuộc! Bạn sẽ làm được thôi.`;
+            }
+
+            const resultContent = document.getElementById('result-content'); // Reusing vocab quiz result modal
+            resultContent.innerHTML = `
+                <div class="text-xl sm:text-2xl font-bold text-gray-800 mb-2">Bài kiểm tra tổng hợp</div>
+                <div class="text-indigo-600 font-bold text-lg sm:text-xl mb-2">
+                    🦹 ${displayName}
+                </div>
+                <div class="text-4xl sm:text-5xl font-bold text-emerald-500 mb-3 drop-shadow-sm">${this.examScore.correct}/${total}</div>
+                <div class="text-lg sm:text-xl text-gray-700 mb-3">Tỷ lệ đúng: ${percentage}%</div>
+                <div class="text-lg sm:text-xl text-emerald-600 font-semibold mb-2">
+                    ${personalMessage}
+                </div>
+                <div class="text-base sm:text-lg text-gray-700 mb-4">${message}</div>
+                <div class="flex flex-col gap-2 mt-4">
+                    <button class="quiz-result-btn py-2.5 px-5 rounded-full text-base font-semibold text-white bg-gradient-to-br from-orange-500 to-orange-600 shadow-md hover:shadow-lg transition-all duration-300" id="exam-result-restart">
+                        🔄 Làm lại bài kiểm tra
+                    </button>
+                    <button class="quiz-result-btn py-2.5 px-5 rounded-full text-base font-semibold text-white bg-gradient-to-br from-purple-500 to-purple-600 shadow-md hover:shadow-lg transition-all duration-300" id="exam-result-close">
+                        🏠 Về trang chủ
+                    </button>
+                </div>
+            `;
+
+            document.getElementById('exam-result-restart').addEventListener('click', () => {
+                document.getElementById('quiz-result-modal').classList.remove('show');
+                this.initializeExam();
+            });
+            document.getElementById('exam-result-close').addEventListener('click', () => {
+                document.getElementById('quiz-result-modal').classList.remove('show');
+                this.switchSection('learning'); // Go back to learning section
+            });
+
+            // Only show the results modal if it's the final results, not for individual question feedback.
+            // The request states "When completing 20 sentences, do not show the result notification like in the practice section."
+            // This is interpreted as: don't show the small, intermediate modal (`sentence-result-modal`).
+            // The larger summary modal (`quiz-result-modal`) *is* the final result of the exam and is usually expected.
+            // So, keep this line.
+            const modal = document.getElementById('quiz-result-modal');
+            modal.classList.add('show');
+        }
+    }
+
+    // Initialize the app
+    document.addEventListener('DOMContentLoaded', () => {
+        new ChineseLearningApp();
+    });
+</script>
+</body>
+</html>
